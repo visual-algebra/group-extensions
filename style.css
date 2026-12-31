@@ -432,7 +432,7 @@ body.expanded{overflow:hidden}
 #tower{border-top:1px solid var(--line);padding-bottom:6px}
 .tower-head{display:flex;align-items:center;justify-content:space-between;gap:6px 18px;flex-wrap:wrap;padding:15px 20px}
 .tower-head h2{font:22px/1.3 var(--serif);letter-spacing:-.35px}
-.tower-head p,#quotient-lattices p{font-size:14px;line-height:1.55;color:var(--soft)}
+.tower-head p{font-size:14px;line-height:1.55;color:var(--soft)}
 .tower-grid{display:grid;grid-template-columns:minmax(0,1fr)}
 .tower-grid .pane{min-width:0;justify-content:space-between}
 #ascending:only-child{grid-column:1/-1}
@@ -446,7 +446,6 @@ body.expanded{overflow:hidden}
 .tower-grid .strip-scroll svg{max-height:400px}
 .strip-scroll{overflow-x:auto;scrollbar-width:thin;scrollbar-color:#9cb5ae #edf3f3}
 .asc-place .figure,.strip-scroll svg{height:auto;max-height:350px;margin:auto}
-#quotient-lattices p{text-align:center;padding-block:8px}
 .quotient-cell[data-pair]{cursor:pointer;outline:none}
 .quotient-cell .cell-bg{fill:transparent}
 .quotient-cell[data-pair]:is(:hover,:focus-visible,.lit) .cell-bg{fill:#ebf7f3}

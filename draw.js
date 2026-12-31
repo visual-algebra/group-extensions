@@ -338,8 +338,24 @@ const Draw=(()=>{
       const item=shape(svg,'g',{class:'quotient-cell',role:'button',tabindex:0,'data-pair':pair,
         'aria-label':plain(label)+(H?', kernel '+plain(project(H).type):'')});
       shape(item,'rect',{class:'cell-bg',x:1,y:0,width:216,height:269,rx:10});
-      const title=shape(item,'text',{class:'math',x:109,y:26,'font-size':Math.min(21,22*206/measure(label)),'text-anchor':'middle',fill:color});
-      title.innerHTML=D.typeset(label,true).replace('↠','<tspan textLength="1.2em" lengthAdjust="spacingAndGlyphs">↠</tspan>');
+      // Keep the double head independent of the length of the shaft.
+      const [source,target]=label.split(' ↠ ');
+      const shaft=31,space=shaft+6;
+      const leftWidth=measure(source),rightWidth=target?measure(target):0;
+      const size=Math.min(21,22*(206-(target?space:0))/(leftWidth+rightWidth));
+      const lw=leftWidth*size/22,rw=rightWidth*size/22;
+      const heading=(str,x)=>shape(item,'text',{class:'math',x,y:26,'font-size':size,
+        'text-anchor':'middle',fill:color}).innerHTML=D.typeset(str,true);
+      if(!target)heading(source,109);
+      else{
+        heading(source,109-(space+rw)/2);
+        heading(target,109+(space+lw)/2);
+        const x=109+(lw-rw+shaft)/2,y=26-size*.25;
+        let d='M'+(x-shaft)+' '+y+' H'+x;
+        for(const tip of [x-5,x])d+=' M'+(tip-4.5)+' '+(y-3.3)+' L'+tip+' '+y+' L'+(tip-4.5)+' '+(y+3.3);
+        shape(item,'path',{class:'quotient-arrow',d,fill:'none',stroke:color,'stroke-width':1.55,
+          'stroke-linecap':'round','stroke-linejoin':'round'});
+      }
       const g=shape(item,'g',{class:diagram.getAttribute('class'),
         transform:'translate(109 66) scale('+scale+') translate('+(-(left+right)/2)+' '+(-top)+')'});
       for(const node of diagram.querySelectorAll('[data-sub]')){
@@ -367,7 +383,7 @@ const Draw=(()=>{
       }
       g.append(...diagram.children);
       const caption=settings.captions;
-      const width=Math.max(caption&&H?166:caption?94:66,Math.min(222,Math.max(measure(label)+14,widthUsed*scale+15)));
+      const width=Math.max(caption&&H?166:caption?94:66,Math.min(222,Math.max(lw+rw+(target?space:0)+14,widthUsed*scale+15)));
       if(caption){
         const y=66+height*scale;
         const parts=H?['','extend ',M.type(M.G,H),' by ',project(H).type]:['','start here'];

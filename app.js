@@ -402,7 +402,7 @@
       '<div class="zoom">'+toggle('quotients',prefs.diagram?'Quotient diagrams':'Quotient lattices',prefs.quotients)+
       (prefs.quotients?toggle('captions','Captions',prefs.captions)+tool('strip-minus','minus','Shrink quotient diagrams',!S.largeStrip)+tool('strip-plus','plus','Enlarge quotient diagrams',S.largeStrip):'')+'</div></div>'+
       '<div class="tower-grid"><div class="pane" id="ascending"><div class="asc-place"></div><div class="reading"></div></div>'+
-      (prefs.quotients?'<div class="pane" id="quotient-lattices"><div class="strip-scroll"></div><p>The colored interval above each circled kernel matches the diagram to its left.</p></div>':'')+'</div>';
+      (prefs.quotients?'<div class="pane" id="quotient-lattices"><div class="strip-scroll"></div></div>':'')+'</div>';
     const rows=Draw.rows(M,c.chain,true,c.symbols);
     const origin=M.type(M.G,c.chain[0]);
     rows.forEach((row,i)=>{
