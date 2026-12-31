@@ -527,7 +527,7 @@
         stableRow('derived','Derived series');
       const traces=central?
         '<div class="trace-pair">'+action('try-upper','Trace ascending series')+action('try-lower','Trace descending series')+'</div>'+ownCentral:
-        action('try-derived','Trace the derived series');
+        action('try-derived','Trace the derived series')+action('try-abelian','Try your own abelian series');
       return card(central?'central':'abelian',word+' extensions',
         G+' is <b>not '+property+'</b>. No sequence of '+word.toLowerCase()+' extensions starting at '+one+' reaches '+G+'. '+
         (central?'The repeated terms show where the two central series stabilize.':'The repeated term shows where the derived series stabilizes.'),
@@ -890,6 +890,13 @@
       $('lattice').querySelector('.legend').insertAdjacentHTML('beforeend','<span>Left subscript = class size</span>');
     }
     const lat=$('lat-place'),svg=lattice(c);
+    if((c.build&&S.from==='derived')||(c.t==='abelian'&&c.current===M.G)){
+      const commutator=M.derived(M.G);
+      for(const node of svg.querySelectorAll('.subnode')){
+        const N=byId(node.dataset.member||node.dataset.sub);
+        node.dataset.quotient=!N.normal?'undefined':M.le(commutator,N)?'abelian':'nonabelian';
+      }
+    }
     lat.dataset.position=position;
     lat.append(svg);
     if(c.map)$('sequences').innerHTML=c.t==='compare'?comparePanel():ladderPanel();
@@ -979,6 +986,15 @@
     notice=text;
     $('feedback').hidden=!text;$('feedback').innerHTML=text;
   }
+  function quotientFeedback(N){
+    const group=m(M.G.type),sub=m('N ≅ '+N.type);
+    if(!N.normal)return sub+' is not normal in '+group+', so '+m('G/N')+' is not a quotient group.';
+    const D=M.derived(M.G),quot=m('G/N ≅ '+M.type(M.G,N));
+    const intro='For '+sub+', '+quot;
+    if(!M.le(D,N))return intro+' is nonabelian because '+m('N')+' does not contain the commutator subgroup '+m('G′ ≅ '+D.type)+'.';
+    if(N===D)return intro+' is the largest abelian quotient of '+group+'.';
+    return intro+' is abelian. The derived series uses the smaller kernel '+m('G′ ≅ '+D.type)+' to give the largest abelian quotient '+m('G/G′ ≅ '+M.type(M.G,D))+'.';
+  }
   function choose(H){
     const c=context();
     if(c.t==='ladders'||c.t==='compare'){
@@ -986,7 +1002,7 @@
       S.focus=S.focus===H?null:H;
     }else if(c.build){
       const i=c.chain.indexOf(H);
-      if(i<0){feedback('This subgroup is outside the selected series. Choose a term in the construction below.');return}
+      if(i<0){feedback(S.from==='derived'?quotientFeedback(H):'This subgroup is outside the selected series. Choose a term in the construction below.');return}
       S.n=i;
     }else if(c.choices.includes(H)){
       S.path.push(H);S.redo=[];
@@ -998,6 +1014,7 @@
       else if(!(c.ascending?M.le(K,H):M.le(H,K)))message='The next term must lie '+(c.ascending?'above':'below')+' the current subgroup.';
       else if(c.t==='composition')message=M.normal(H,K)?'There is an intermediate proper normal subgroup. The quotient would not be simple.':'This subgroup is not normal in the current group.';
       else if(c.t==='chief')message=H.normal?'Another subgroup normal in G lies strictly between these terms.':'This subgroup is not normal in the original group.';
+      else if(c.t==='abelian'&&K===M.G)message=quotientFeedback(H);
       else if(S.guided&&c.t==='abelian'&&!H.normal)message='Choose a subgroup normal in the original group so the quotient is defined.';
       else if(c.t==='abelian')message=M.le(M.derived(K),H)?'This abelian descent is not maximal. Turn off Maximal only to take it.':'This subgroup does not contain the commutator subgroup.';
       else if(!H.normal)message='A central step requires a subgroup normal in G.';

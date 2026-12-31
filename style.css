@@ -691,3 +691,8 @@ body.expanded{overflow:hidden}
 .trace-pair :is([data-do=try-lower],[data-do=try-down]){color:#aa2421}
 #construction-menu .trace-pair .route-choice:hover{background:#f5faf9;border-color:currentColor}
 @container(max-width:377px){.trace-pair{grid-template-columns:1fr}}
+#lattice [data-quotient=abelian]{--q-fill:#ffd2d0;--q-edge:#cc3834;--q-text:#941b1b}
+#lattice [data-quotient=nonabelian]{--q-fill:#e1e5e9;--q-edge:#65717b;--q-text:#34424c}
+#lattice [data-quotient=undefined]{--q-fill:white;--q-edge:#89969d;--q-text:#34424c}
+#lattice [data-quotient]:is(:hover,:focus-visible) :is(.outline,.sub-dot){fill:var(--q-fill);stroke:var(--q-edge)}
+#lattice [data-quotient]:is(:hover,:focus-visible) text{fill:var(--q-text)}
