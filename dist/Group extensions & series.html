@@ -6572,10 +6572,11 @@ const Draw=(()=>{
       const width=Math.max(caption&&H?166:caption?94:66,Math.min(222,Math.max(measure(label)+14,widthUsed*scale+15)));
       if(caption){
         const y=66+height*scale;
-        if(H){
-          sentence(item,['','extend ',M.type(M.G,H)],109,y+21,14,width-10);
-          sentence(item,['','by ',project(H).type],109,y+40,14,width-10);
-        }else sentence(item,['','start here'],109,y+21,14,width-10);
+        const parts=H?['','extend ',M.type(M.G,H),' by ',project(H).type]:['','start here'];
+        if(H&&measure(parts.join(''))*14/22>width-10){
+          sentence(item,parts.slice(0,3),109,y+21,14,width-10);
+          sentence(item,['','by ',parts[4]],109,y+40,14,width-10);
+        }else sentence(item,parts,109,y+21,14,width-10);
       }
       cells.push({item,depth:height*scale,width});
     }
@@ -6585,7 +6586,7 @@ const Draw=(()=>{
     }
     const first=chain[0];
     add(first,null,M.type(M.G,first),-1);
-    const h=Math.ceil(66+Math.max(...cells.map(c=>c.depth)))+(settings.captions?53:5);
+    const h=Math.ceil(66+Math.max(...cells.map(c=>c.depth)))+(settings.captions?(cells.some(c=>c.item.querySelectorAll('.sentence').length>1)?53:32):5);
     let x=0;
     cells.reverse().forEach(({item,width})=>{
       svg.append(item);
