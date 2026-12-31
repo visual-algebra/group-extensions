@@ -3,9 +3,9 @@ const Series=(()=>{
   const sg=typeof module==='undefined'?SmallGroups:require('./layouts');
   const {Catalogue,Algebra,Diagrams,groupGeometry}=sg;
   const entries=[
-    ...[3,4,5,6].map(n=>({key:'D'+n,type:'D_'+n,size:2*n,family:'Dihedral groups'})),
-    {key:'Q8',type:'Q_8',size:8,family:'Dicyclic groups'},
-    {key:'Dic6',type:'Dic_6',size:12,family:'Dicyclic groups'},
+    ...[3,4,5,6].map(n=>({key:'D'+n,type:'D_'+n,size:2*n,gap:({3:1,4:3,5:1,6:4})[n],family:'Dihedral groups'})),
+    {key:'Q8',type:'Q_8',size:8,gap:4,family:'Dicyclic groups'},
+    {key:'Dic6',type:'Dic_6',size:12,gap:1,family:'Dicyclic groups'},
     ...Catalogue.entries.map(e=>({...e}))
   ].sort((a,b)=>a.size-b.size);
   // Indexed by length/class so browsing never requires constructing every group.

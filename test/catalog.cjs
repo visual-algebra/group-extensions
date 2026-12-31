@@ -1,6 +1,9 @@
 const S=require('../catalog'),assert=require('node:assert/strict');
 const reference=require('../smallgroups.json');
-for(const [size,total] of [[32,51],[48,52]]){
+// NumberSmallGroups(1), ..., NumberSmallGroups(63), GAP 4.16.1
+const totals=[1,1,1,2,1,2,1,5,2,2,1,5,1,2,1,14,1,5,1,5,2,2,1,15,2,2,5,4,1,4,1,51,1,2,1,14,1,2,2,14,1,6,1,4,2,2,1,52,2,5,1,5,1,15,2,13,2,2,1,13,1,2,4];
+for(const [i,total] of totals.entries()){
+ const size=i+1;
  const entries=S.entries.filter(e=>e.size===size);
  assert.deepEqual(entries.map(e=>e.gap).sort((a,b)=>a-b),Array.from({length:total},(_,i)=>i+1));
  for(const e of entries){
@@ -9,17 +12,23 @@ for(const [size,total] of [[32,51],[48,52]]){
  }
 }
 const added=S.entries.filter(e=>e.additional);
-assert.equal(S.entries.length,485);
+assert.equal(S.entries.length,526);
+assert.deepEqual(S.entries.filter(e=>!e.gap).map(e=>e.key),['PSL2_173']);
+for(const r of reference)assert.equal(S.catalog.get(r.key).gap,r.gap,r.key);
+assert.deepEqual(S.entries.filter(e=>e.family==='Alternating and symmetric groups').map(e=>e.key),['A4','S4','A5','S5','A6']);
+assert.equal(S.catalog.get('Q8xC2xC3').type,'Q_8 × C_6');
+assert.equal(S.catalog.get('C9rtC3xC3').type,'(C_9 ⋊ C_3) × C_3');
 assert.deepEqual(S.entries.filter(e=>e.family==='Heisenberg groups').map(e=>e.size),[27,125,343]);
 assert.ok(!S.catalog.get('Heis3').additional);
-assert.equal(added.length,348);
+assert.equal(added.length,389);
 assert.equal(S.catalog.size,S.entries.length);
-assert.equal(added.filter(e=>!e.diagramOnly).length,112);
+assert.equal(added.filter(e=>!e.diagramOnly).length,123);
 assert.equal(S.catalog.get('PSL2_173').subgroupCount,1058074);
 assert.equal(S.catalog.get('PSL2_173').classCount,20);
 assert.equal(S.catalog.get('A6').subgroupCount,501);
 assert.equal(S.catalog.get('A6').classCount,22);
 assert.equal(S.catalog.get('AGL23').derivedLength,5);
+assert.equal(S.catalog.get('AGL23').type,'AGL_2(ℤ_3)');
 assert.equal(S.catalog.get('Q256').nilpotencyClass,7);
 let paths=0,sections=0,views=0;
 for(const entry of added){
@@ -91,6 +100,9 @@ for(const entry of added){
  for(const diagram of entry.diagramOnly?[true]:[false,true]){
    const svg=M.D.lattice({...M.settings,diagram});
    assert.doesNotMatch(svg,/NaN|undefined|Infinity/);
+   const [,width,height]=svg.match(/viewBox="0 0 (\d+) (\d+)"/);
+   if(['A5xD3','AGL23','A4xC2xC2','D8xC2','C20xC4'].includes(key))assert.ok(width/height>1.25,key);
+   if(['SG48_51','SG48_52'].includes(key))assert.ok(width/height<2,key);
    const nodes=[...svg.matchAll(/translate\(([-.\d]+) ([-.\d]+)\)" data-sub="(\w+)".*?<ellipse class="outline" rx="([.\d]+)" ry="([.\d]+)/g)].map(([,x,y,id,a,b])=>({x:+x,y:+y,id,a:+a,b:+b}));
    const byId=Object.fromEntries(nodes.map(n=>[n.id,n]));
    const edges=[...svg.matchAll(/data-bottom="(\w+)" data-top="(\w+)"/g)].map(([,a,b])=>[byId[a],byId[b]]);

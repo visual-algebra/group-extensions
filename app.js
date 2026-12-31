@@ -187,7 +187,14 @@
     nonnilpotent:['Non-nilpotent groups',e=>!e.nilpotent]
   };
   const collections={everything:'All groups',original:'Small Group Explorer',additional:'Additional groups'};
-  let collection='everything';
+  let collection='everything',showGapIds=false;
+  try{showGapIds=localStorage.getItem('group-extensions.gap-ids')==='1'}catch{}
+  // Always disambiguate repeated product names and dot extensions.
+  const nameCounts=new Map();
+  for(const {type} of Series.entries)nameCounts.set(type,(nameCounts.get(type)||0)+1);
+  const catalogNumber=e=>e.gap&&(showGapIds||nameCounts.get(e.type)>1||e.type.includes('.'))
+    ?'['+e.size+', '+e.gap+']':'';
+
   let nonabelianOnly=false,groupFilter='all',browseView='names',visualSort='rich',nameSort='family';
   const filters={derivedLength:'',nilpotencyClass:''};
   function metricSelect(field,label){
@@ -235,7 +242,7 @@
       '<div class="collection-row"><b>Collection</b>'+switcher(collections,collection)+'<span class="open-explorer">Open '+explorerLink+'</span></div>'+
       '<div class="browse-filters"><select class="group-filter" aria-label="Filter groups by property">'+options+'</select>'+
       metricSelect('derivedLength','Derived length')+metricSelect('nilpotencyClass','Nilpotency class')+
-      toggle('nonabelian-only','Nonabelian only',nonabelianOnly)+
+      toggle('nonabelian-only','Nonabelian only',nonabelianOnly)+toggle('gap-ids','Show all GAP IDs',showGapIds)+
       btn('clear-filters','Clear filters','text-button')+'<small role="status"></small></div><div class="browse-key"></div></div><div class="group-list"></div>';
   }
   function fillList(host){
@@ -244,6 +251,7 @@
     head.querySelectorAll('[data-metric]').forEach(el=>el.value=filters[el.dataset.metric]);
     head.querySelectorAll('.switch button').forEach(b=>b.setAttribute('aria-pressed',[sort,browseView,collection].includes(b.dataset.do)));
     head.querySelector('[data-do=nonabelian-only]').setAttribute('aria-checked',String(nonabelianOnly));
+    head.querySelector('[data-do=gap-ids]').setAttribute('aria-checked',String(showGapIds));
     head.querySelector('[data-do=clear-filters]').hidden=collection==='everything'&&!nonabelianOnly&&groupFilter==='all'&&!Object.values(filters).some(Boolean);
     const filtered=Series.entries.filter(e=>(!nonabelianOnly||!e.solvable||e.derivedLength>1)&&groupFilters[groupFilter][1](e)&&Object.entries(filters).every(([k,v])=>!v||e[k]===Number(v)));
     const inCollection=(e,k)=>k==='everything'||!!e.additional===(k==='additional');
@@ -260,7 +268,7 @@
     const metric={rich:'subgroupCount',classes:'classCount'}[sort];
     const number=n=>n.toLocaleString('en-US');
     const ranks=new Map();
-    if(sort==='order')matches.sort((a,b)=>a.size-b.size||([32,48].includes(a.size)?a.gap-b.gap:0));
+    if(sort==='order')matches.sort((a,b)=>a.size-b.size||a.gap-b.gap);
     if(metric){
       matches.sort((a,b)=>b[metric]-a[metric]);
       let rank=1;
@@ -276,15 +284,14 @@
     const preview=e=>'<span class="browse-preview" data-preview="'+browseView+'"><small>'+
       number(e.subgroupCount)+(e.subgroupCount===1?' subgroup':' subgroups')+' · '+
       number(e.classCount)+(e.classCount===1?' class':' classes')+'</small></span>';
-    const families=new Set(['Cyclic','Abelian','Dihedral groups','Dicyclic groups','Other named groups','Other direct products','Other semidirect products']);
+    const families=new Set(['Cyclic','Abelian','Alternating and symmetric groups','Dihedral groups','Dicyclic groups','Affine and Frobenius groups','Linear and projective groups','Heisenberg groups','Other named groups','Other direct products','Other semidirect products']);
     for(const e of matches)families.add(e.family);
     const keys=metric?[sort==='rich'?'Most subgroups':'Most conjugacy classes of subgroups']:
       sort==='family'?[...families]:[...new Set(matches.map(e=>e.size))];
-    const catalogNumber=e=>[32,48].includes(e.size)&&e.gap?' ['+e.size+', '+e.gap+']':'';
-    const link=e=>'<a '+(e.additional?'class="additional-group" ':'')+'data-group="'+e.key+'"'+(M?.A.key===e.key&&S?' aria-current="true"':'')+' href="'+href(e.key,'build',visual?{diagram:+(browseView==='diagrams')}:{})+'" title="'+(e.title||plain(e.type))+catalogNumber(e)+' · Order '+e.size+(e.additional?' · Not in Small Group Explorer':'')+(e.diagramOnly?' · Diagram only':'')+'">'+
+    const link=e=>'<a '+(e.additional?'class="additional-group" ':'')+'data-group="'+e.key+'"'+(M?.A.key===e.key&&S?' aria-current="true"':'')+' href="'+href(e.key,'build',visual?{diagram:+(browseView==='diagrams')}:{})+'" title="'+(e.title||plain(e.type))+(catalogNumber(e)?' '+catalogNumber(e):' · Order '+e.size)+(e.additional?' · Not in Small Group Explorer':'')+(e.diagramOnly?' · Diagram only':'')+'">'+
       (visual&&metric?'<span class="browse-rank">#'+ranks.get(e.key)+'</span>':'')+
       (visual?preview(e):'')+
-      m(e.key==='D3'?'D_3 ≅ S_3':e.key==='2I'?'2I ≅ SL_2(ℤ_5)':e.type)+(catalogNumber(e)?'<small title="SmallGroups ID">'+catalogNumber(e)+'</small>':'')+
+      m(e.key==='D3'?'D_3 ≅ S_3':e.key==='2I'?'2I ≅ SL_2(ℤ_5)':e.type)+(catalogNumber(e)?'<small title="GAP SmallGroups ID">'+catalogNumber(e)+'</small>':'')+
       (metric&&!visual?'<small>'+number(e[metric])+'</small>':!catalogNumber(e)&&sort!=='order'&&(visual||e.family!=='Cyclic')?'<small>'+(visual?'Order ':'')+number(e.size)+'</small>':'')+
       (e.diagramOnly?'<span class="catalog-mark" aria-hidden="true">◇</span>':'')+
       (e.additional?'<span class="collection-description">Not in Small Group Explorer'+(e.diagramOnly?', diagram only':'')+'</span>':'')+'</a>';
@@ -757,6 +764,7 @@
       <p><b>Abelian.</b> Descend from ${m('H')} to any proper subgroup containing ${m('[H,H]')}. Maximal jumps give the derived series.</p>
       <p><b>Central.</b> Ascend from ${m('N')} to ${m('H')} when ${m('H/N ≤ Z(G/N)')}. From ${m('H')} descend to ${m('N')} when ${m('[G,H] ≤ N')}. Both terms are normal in ${m('G')}.</p>
       <p><b>Additional groups</b> use subgroup IDs for compact labels. Cayley graphs appear where available. A diamond marks groups available only as diagrams. The Lattices view lists groups with a full lattice. Collection counts follow the active filters.</p>
+      <p><b>Show all GAP IDs</b> displays [order, number] wherever a SmallGroups identifier is available. We keep IDs visible for extensions written with a dot and for groups that share a label. For example, [36, 7] and [36, 9] are both written ${m('C_3^2 ⋊ C_4')} but use different actions.</p>
       <p>In the subgroup panel, <b>Diagram</b> groups conjugate subgroups into a single node. The left subscript counts the subgroups in the class. When several legal moves share a node, click it to choose a specific subgroup. Choose <b>Lattice</b> to see individual subgroups. Turn on <b>Conjugacy classes</b> to outline each class or <b>Normal subgroups</b> to shade normal subgroups gray. A dashed border remains when an available step takes the color of its activity.</p>
       <p>In <b>Central</b>, Reset restarts the series. Switch on Ascents or Descents to overlay maximal steps. Current only shows arrows from the current term. In <b>Chutes &amp; ladders</b>, Clear selection preserves the direction switches. Reset restores both directions. Select a normal subgroup. Blue shading marks every central ascent and red shading marks every central descent. The arrows mark the largest upward jump and the largest downward jump. Expand the count of possible steps and hover over a subgroup to locate it. Select it to follow that step. Turn off <b>Highlight all central steps</b> to keep just the arrows.</p>
       <h3>Read the sequences</h3><p>Each row ${m('1 → N ↪ E ↠ Q → 1')} says that ${m('E')} is an extension of ${m('Q')} by ${m('N')}. Beside the lattice, read down through the kernels. Each kernel becomes the middle group in the row below. When the chain reaches 1, the final row is trivial.</p>
@@ -811,9 +819,8 @@
   function groupHeading(){
     const property=(holds,text)=>'<span class="badge'+(holds?'':' warn')+'">'+text+'</span>';
     return '<div class="pair">'+btn('groups','Explore '+groupName()+icon('down',16),'group-select','title="Choose a group"')+
-      ([32,48].includes(M.A.size)?'<span class="group-description" title="SmallGroups ID">['+M.A.size+', '+Series.catalog.get(M.A.key).gap+']</span>':'')+
       (M.A.title?'<span class="group-description">'+M.A.title+'</span>':'')+'</div>'+
-      '<div class="pair"><span class="badge">Order '+M.A.size+'</span>'+
+      '<div class="pair">'+(catalogNumber(M.A)?'<span class="badge" title="GAP SmallGroups ID">'+catalogNumber(M.A)+'</span>':'<span class="badge">Order '+M.A.size+'</span>')+
       property(M.solvable,M.solvable?'Solvable · derived length '+(M.chains.derived.length-1):'Not solvable')+
       property(M.nilpotent,M.nilpotent?'Nilpotent · class '+(M.chains.lower.length-1):'Not nilpotent')+'</div>'+
       '<div class="actions">'+lmfdb()+btn('properties','Group properties','outline')+'</div>';
@@ -862,7 +869,7 @@
     const width=container.clientWidth-(overview?14:10);
     const minScale=(overview?16:14)/32;
     if(width<=0)return;
-    const wide=width<minScale*box.width;
+    const wide=width<minScale*box.width*.96;
     const scale=Math.min(overview ? .67 : .61,Math.max(width/box.width,wide&&!S.fitAll?minScale:0));
     const height=Math.max(overview?310:350,Math.ceil(box.height*scale)+16);
     if(overview)container.style.height=height+'px';
@@ -1664,6 +1671,13 @@
     }
     if(['names','lattices','diagrams'].includes(act)){browseView=act;sort=act==='names'?nameSort:visualSort;refreshDirectories();return}
     if(Object.hasOwn(collections,act)){collection=act;refreshDirectories();return}
+    if(act==='gap-ids'){
+      showGapIds=!showGapIds;
+      try{localStorage.setItem('group-extensions.gap-ids',showGapIds?'1':'0')}catch{}
+      refreshDirectories();
+      if(S)$('group-head').innerHTML=groupHeading();
+      return;
+    }
     if(act==='nonabelian-only'){nonabelianOnly=!nonabelianOnly;refreshDirectories();return}
     if(act==='clear-filters'){
       collection='everything';nonabelianOnly=false;

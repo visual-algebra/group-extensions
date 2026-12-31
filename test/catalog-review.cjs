@@ -7,7 +7,7 @@ function card(e,diagram){
   const M=S.model(e.key);
   const svg=M.D.lattice({...M.settings,diagram}).replaceAll('tabindex="0" role="button"','');
   return '<a href="../../dist/Group%20extensions%20%26%20series.html#'+e.key+'/build?diagram='+Number(diagram)+'">'+
-    '<div><b>'+S.Diagrams.math(e.type)+'</b><small>'+([32,48].includes(e.size)?'['+e.size+', '+e.gap+']':'Order '+order(e))+'</small></div>'+
+    '<div><b>'+S.Diagrams.math(e.type)+'</b><small>'+(e.gap?'['+e.size+', '+e.gap+']':'Order '+order(e))+'</small></div>'+
     '<figure>'+svg+'</figure><small>'+e.subgroupCount.toLocaleString('en-US')+' subgroups · '+e.classCount+' classes</small></a>';
 }
 fs.mkdirSync('test/artifacts',{recursive:true});

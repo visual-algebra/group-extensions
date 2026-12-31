@@ -99,7 +99,7 @@ for(const p of [7,8,11,13])
   add('PSL2_'+p,'PSL_2('+(p===8?'𝔽':'ℤ')+'_'+p+')',linear,'named',matrices(p,'PSL'),{simple:true,diagramOnly:true,title:'Projective special linear group'});
 add('A6','A_6','Alternating and symmetric groups','named',permutations(6,true),{diagramOnly:true,simple:true,gap:118,title:'Alternating group on six letters'});
 add('SL27','SL_2(ℤ_7)',linear,'named',matrices(7,'SL'),{diagramOnly:true,title:'Special linear group'});
-add('AGL23','AGL_2(𝔽_3)',linear,'named',matrices(3,'AGL'),{diagramOnly:true,title:'Affine general linear group'});
+add('AGL23','AGL_2(ℤ_3)',linear,'named',matrices(3,'AGL'),{diagramOnly:true,title:'Affine general linear group'});
 // Two-digit cyclic groups and two-generator abelian groups in invariant factors.
 const prime=n=>n>=2&&!range(Math.floor(Math.sqrt(n))+1).some(d=>d>=2&&n%d===0);
 for(let n=33;n<100;n++){
@@ -136,7 +136,11 @@ const products={
 for(const [right,lefts] of Object.entries(products))for(const left of lefts){
   const B=Series.group(left),C=Series.group(right);
   if(Series.catalog.has(left+'x'+right)||['SL23xC4','S4xC4','Dic6xD3','DQ8xC2','V4rtC4xC2','D4xC2xC2','Q8xC2xC2','C3rtD4xC2','D4xC2xC3','D4xD3','Heis3xC3'].includes(left+'x'+right))continue;
-  add(left+'x'+right,left===right?'D_3^2':B.type+' × '+C.type,'Other direct products','ranked',product(B,C),{diagramOnly:true});
+  // Parenthesize the semidirect factor before adjoining a direct factor.
+  const factor=B.type.includes(' ⋊ ')?'('+B.type+')':B.type;
+  const type=left===right?'D_3^2':(factor+' × '+C.type)
+    .replace(' × C_2 × C_3',' × C_6').replace(' × C_2 × C_2',' × V_4');
+  add(left+'x'+right,type,'Other direct products','ranked',product(B,C),{diagramOnly:type!=='Q_8 × C_6'});
 }
 
 // GAP SmallGrp right regular generators. A permutation stored at y maps
@@ -162,8 +166,8 @@ for(const {key,size,gap,type,generators,classes,subgroups} of small){
   const mul=(x,y)=>columns[y][x];
   for(const x of queue)for(const y of queue)for(const g of gens)
     assert.equal(mul(x,mul(y,g)),mul(mul(x,y),g));
-  const family=type.includes('⋊')&&!type.startsWith('C_2 ×')&&!type.startsWith('C_3 ×')?'Other semidirect products':
-    type.includes('.')?'Other named groups':generators.every(p=>generators.every(q=>p[q[0]]===q[p[0]]))?'Abelian':'Other direct products';
+  const family=generators.every(p=>generators.every(q=>p[q[0]]===q[p[0]]))?'Abelian':
+    type.includes('.')?'Other named groups':type.lastIndexOf('⋊')>type.lastIndexOf('×')?'Other semidirect products':'Other direct products';
   add(key,type,family,'ranked',{size,gens,mul},{gap,diagramOnly:classes!==subgroups});
 }
 
@@ -293,7 +297,7 @@ for(const spec of list){
    continue;
  }
  const check=small.find(e=>e.key===spec.key);
- if(check){
+ if(check?.classes){
    assert.equal(classes.length,check.classes,spec.key);
    assert.equal(sub.length,check.subgroups,spec.key);
  }
@@ -301,6 +305,10 @@ for(const spec of list){
  if(layout){
    meta.coordinates=layout.xs||layout;
    if(layout.ys)meta.heights=layout.ys;
+   if(layout.lattice){
+     meta.fullLayout=layout.lattice;
+     meta.diagramOnly=false;
+   }
  }
  if(/^D(1[7-9]|2[0-9]|3[01])$/.test(spec.key)||spec.key==='Dic24'||['D32','Dic22','Dic26','SD32','C32rtC2'].includes(spec.key)){
    // Record a generating set for each node in the two-ring coordinates.

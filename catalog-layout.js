@@ -22,7 +22,8 @@ function catalogLattice(A,s,D){
     const max=Math.max(...byRank.map(r=>r.length));
     levels=rows.map((_,i)=>i*Math.max(84,Math.min(max*19+80,165,950/(rows.length-1))));
     for(const row of byRank)spread(row,0,Math.max(95,400/row.length));
-    if(A.coordinates)place(A.coordinates,A.heights);
+    if(!diagram&&A.fullLayout)place(A.fullLayout.xs,A.fullLayout.ys);
+    else if(A.coordinates)place(A.coordinates,A.heights);
     else if(A.shape==='divisors'){
       // Two chains of prime powers give a grid. Translate every copy
       // by the same vector so opposite edges of each diamond agree.
@@ -152,6 +153,29 @@ function catalogLattice(A,s,D){
     if(A.key==='PSL2_173')font=29;
     if(A.shape==='tetra')levels=rows.map((_,i)=>(i+(i===rows.length-1?1:0))*63);
   }
+  // Spread dense ranks without scaling the labels. One linear change for
+  // the whole drawing preserves parallel covers and congruent diamonds.
+  if(A.key==='A5xD3'){
+    for(const n of nodes)n.x*=1.15;
+    levels=levels.map(y=>y*.82);
+  }else if(A.key==='AGL23'){
+    for(const n of nodes)n.x*=1.47;
+    font=32;
+  }else if(A.shape==='ranked'&&nodes.length>=25){
+    const width=Math.max(...nodes.map(n=>n.x))-Math.min(...nodes.map(n=>n.x));
+    const height=levels.at(-1);
+    if(width<1.28*height){
+      const spread=Math.min(1.6,1.36*height/width);
+      for(const n of nodes)n.x*=spread;
+    }else if(width>1.95*height){
+      const pitch=width/(1.88*height);
+      levels=levels.map(y=>y*pitch);
+    }
+  }
+  // Reserve clearance for longer subgroup IDs in both label modes.
+  const clearance=({A4xC2xC2:1.12,C4rtC4xC2:1.06,Q8xC4:1.06,D4xC4:1.06,
+    SG32_46:1.06,SG48_36:1.15,SG48_38:1.15,SG48_43:1.06,C9rtC3xC3:1.06})[A.key];
+  if(clearance)for(const n of nodes)n.x*=clearance;
   const scaled=s.order||s.index;
   const top=scaled?79:42;
   const textWidth=str=>[...str.replace(/_\d+\^\d+/g,'_1').replace(/[_^](\d+)/g,(_,x)=>':'.repeat(x.length))].reduce((w,c)=>w+(c===':'?.37:c===' '?.22:'()'.includes(c)?.4:'I1'.includes(c)?.48:.74),0);

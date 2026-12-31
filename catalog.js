@@ -103,7 +103,8 @@
     S.entries.push(entry);
     S.catalog.set(entry.key,entry);
   }
-  // The original collection predates this family in the expanded catalog.
+  // Keep original examples in the same families as the additional groups.
+  for(const key of ['A4','S4','A5','S5'])S.catalog.get(key).family='Alternating and symmetric groups';
   S.catalog.get('Heis3').family='Heisenberg groups';
   S.entries.sort((a,b)=>a.size-b.size);
 })(typeof module==='undefined'?Series:require('./series'),
