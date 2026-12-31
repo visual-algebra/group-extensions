@@ -23,6 +23,7 @@
   const topics={build:'Overview',composition:'Composition',chief:'Chief',abelian:'Abelian',central:'Central',ladders:'Chutes & ladders',compare:'Compare series'};
   const modes={composition:['composition'],chief:['chiefUp','chief'],abelian:['abelian','derived'],central:['up','upper','down','lower'],ladders:['ladders'],compare:['compare'],build:['build']};
   const labels={composition:'Composition series',chiefUp:'Chief series',chief:'Chief series',abelian:'Abelian series',derived:'Derived series',down:'Central descents',up:'Central ascents',upper:'Ascending central series',lower:'Descending central series'};
+  const affineProduct='C_2^3 ⋊ C_7';
   const starters={composition:'D6',chief:'SL23',abelian:'S4',central:'Q16',ladders:'SA8',compare:'C8dotC4',build:'SL23'};
   const tracks=['upper','lower','derived'];
   const up=k=>['upper','up','chiefUp'].includes(k);
@@ -167,7 +168,7 @@
     const path=[model.G],arrows=[];
     const chain=kind==='composition'||kind==='chief';
     if(chain)while(path.at(-1)!==model.one)path.push(model.moves(kind,path.at(-1))[0]);
-    const runs={abelian:['derived'],central:['upper','lower'],compare:tracks};
+    const runs={abelian:['derived'],central:['upper'],compare:tracks};
     for(const k of runs[kind]||[]){
       const terms=model.chains[k];
       terms.forEach((H,i)=>{
@@ -176,32 +177,33 @@
       });
     }
     if(kind==='ladders')for(const H of model.normals)for(const k of ['upper','lower'])arrows.push({kind:k,from:H,to:model[k](H)});
-    const svg=Draw.lattice(model,{path,arrows,steps:chain?Draw.rows(model,path,false):[],settings:{index:false,order:false,diagram:defaultDiagram(model),subClasses:false}});
+    // Extension thumbnails show only covers. A series step can skip several levels.
+    const intervals=kind==='abelian'||kind==='central';
+    const steps=chain?Draw.rows(model,path,false):intervals?arrows.map(({from,to,kind},i)=>({
+      i,lo:kind==='upper'?from:to,hi:kind==='upper'?to:from,
+      color:kind==='upper'?'#a7bff0':'#efa7a7'
+    })):[];
+    const svg=Draw.lattice(model,{path,arrows:intervals?[]:arrows,steps,settings:{index:false,order:false,diagram:defaultDiagram(model),subClasses:false}});
     svg.setAttribute('aria-hidden','true');
     svg.querySelectorAll('text,title,rect,.class-ring').forEach(g=>g.remove());
     const box=svg.viewBox.baseVal,r=Math.min(box.width,box.height)/31;
+    const nodeRadius=r*.7;
+    const fill=kind==='ladders'?'#858d96':'var(--move-edge)';
     const terms=new Set(arrows.flatMap(a=>[a.from.id,a.to.id]));
-    const intermediate=new Set();
-    if(!chain){
-      // Count a class if any of its members is inside a displayed step.
-      const collapsed=defaultDiagram(model);
-      for(const {from,to} of arrows){
-        const [lo,hi]=model.le(from,to)?[from,to]:[to,from];
-        for(const H of model.subs)if(H!==lo&&H!==hi&&model.le(lo,H)&&model.le(H,hi))
-          intermediate.add(collapsed?H.rep:H.id);
-      }
-    }
     for(const node of svg.querySelectorAll('.subnode')){
       const active=chain?node.classList.contains('on-chain'):terms.has(node.dataset.sub);
-      const inside=chain?node.classList.contains('interval-node'):intermediate.has(node.dataset.sub);
+      const inside=node.classList.contains('interval-node');
       node.classList.add(active?'series-term':inside?'intermediate':'outside');
       node.removeAttribute('tabindex');
       node.removeAttribute('data-sub');
-      const fill=chain||kind==='abelian'?'var(--move-edge)':'#385367';
-      node.innerHTML='<circle r="'+r*(active?1.26:1)+'" fill="'+(active?fill:'white')+'" stroke="'+(active?'white':inside?'#455e70':'#c2cdd3')+'" stroke-width="'+r*(active?.27:inside?.46:.34)+'"/>';
+      node.innerHTML='<circle r="'+nodeRadius*(active?1.26:1)+'" fill="'+(active?fill:'white')+'" stroke="'+(active?'white':inside?(chain?'#455e70':'#909fa9'):'#c2cdd3')+'" stroke-width="'+nodeRadius*(active?.27:inside?.46:.34)+'"/>';
     }
-    if(kind==='abelian')for(const arrow of svg.querySelectorAll('.steps g'))arrow.setAttribute('stroke',ink.lower);
-    svg.style.setProperty('--heavy',r*.49);
+    if(intervals)for(const edge of svg.querySelectorAll('.cover.traversed')){
+      // Keep the full series color when a step is itself a cover.
+      if(!terms.has(edge.dataset.bottom)||!terms.has(edge.dataset.top))
+        edge.classList.replace('traversed','factor-cover');
+    }
+    svg.style.setProperty('--heavy',r*(kind==='ladders'?.68:.49));
     return '<span class="thumb">'+svg.outerHTML+'</span>';
   }
   // The right halves of the two map previews illustrate the same moves as the lattice.
@@ -372,7 +374,7 @@
       }
       const [second,...others]=more[kind],preview=miniature(key,topic(kind));
       const link=(id,i)=>'<a class="starter" href="'+href(id,kind)+'">'+(id===key?preview:miniature(id,topic(kind)))+
-        '<span>'+m(Series.catalog.get(id).type)+'<small>'+prompts[kind][i]+'</small></span>'+icon('next',16)+'</a>';
+        '<span>'+m(id==='AGL18'?affineProduct:Series.catalog.get(id).type)+'<small>'+prompts[kind][i]+'</small></span>'+icon('next',16)+'</a>';
       return '<article class="route-card moves-'+topic(kind)+'"><h3>'+title+'</h3><p>'+desc+'</p>'+
         '<a class="concept-preview" href="'+href(key,kind)+'" aria-label="Explore '+title+' with '+plain(Series.catalog.get(key).type)+'">'+(paired?chapterPreview(key,kind):preview)+'</a>'+
         '<h4>Starter examples</h4><div class="starter-pair">'+link(key,0)+link(second,1)+'</div>'+
@@ -475,10 +477,14 @@
   function constructionMenu(){
     const G=m(M.G.type),one=m('C_1');
     const action=(key,label)=>btn(key,label+icon('next',15),'route-choice');
-    const example=(label,items,sep=' → ',suffix='')=>
-      '<div class="route-example"><small>'+label+'</small><div>'+items.map(x=>m(x)).join(sep)+suffix+'</div></div>';
+    const example=(label,items,sep=' → ',suffix='',tone='')=>
+      '<div class="route-example '+tone+'"><small>'+label+'</small><div>'+items.map(x=>m(x)).join(sep)+suffix+'</div></div>';
     const card=(kind,title,body,sample,links)=>'<section class="route-card moves-'+kind+'"><div class="concept-head">'+miniature(M.A.key,kind)+'<h3>'+title+'</h3></div><p>'+body+'</p>'+sample+'<div class="route-links">'+links+'</div></section>';
     const comp=exampleSeries('composition'),chief=exampleSeries('chief');
+    const seriesRow=(label,chain,up=false,tone='')=>example(label,chain.map(H=>H.type),up?' ⊴ ':' ⊵ ','',tone);
+    const pivot=M.normals.find(H=>M.upper(H)!==H&&M.lower(H)!==H)
+      ||M.normals.find(H=>M.upper(H)!==H||M.lower(H)!==H)||M.G;
+    const centralAction=(key,direction)=>btn('from-'+key,'<span>Use '+direction+'<span class="central-word"> central</span> series</span>','route-choice');
     const factorsOf=chain=>chain.length===1?'':example('One list of factors',factors(chain),', &nbsp;');
     const route=(chain,label)=>example(label,chain.map(H=>M.type(M.G,H)));
     const failure=(kind,property,word)=>{
@@ -489,23 +495,28 @@
         action('why-'+kind,'See why')+action('try-'+kind,'Trace the '+(kind==='derived'?'derived':'descending central')+' series'));
     };
     $('controls').innerHTML='<div class="pair">'+groupPicker()+'</div>';
-    $('construction-menu').innerHTML='<details id="overview-details" open><summary>Explore '+G+'</summary><div id="overview-figures"></div></details>'+
+    $('construction-menu').innerHTML='<details id="overview-details" open><summary>Explore '+G+(M.A.key==='AGL18'?' '+m('≅ '+affineProduct):'')+'</summary><div id="overview-figures"></div></details>'+
       (M.G===M.one?'<p>The starting group is already the goal. No extensions are needed.</p>':
       '<p>Choose a series or see how extensions build '+G+' from '+one+'.</p>')+'<div class="route-grid">'+
       card('composition','Composition series','Climb down the subgroup lattice of '+G+' by choosing a <b>maximal normal subgroup</b> of the current group at each step. Each quotient is simple.',
-        factorsOf(comp),action('sample-composition','Show a composition series')+action('try-composition','Construct your own'))+
+        seriesRow('One composition series',comp)+factorsOf(comp),action('sample-composition','Show a composition series')+action('try-composition','Construct your own'))+
       card('chief','Chief series','Climb up the subgroup lattice of '+G+' from '+one+'. At each step, choose a <b>minimal normal subgroup</b> of the current quotient and lift it back to '+G+'.',
-        factorsOf(chief),action('sample-chief','Show a chief series')+action('try-chiefUp','Construct your own'))+
+        seriesRow('One chief series',[...chief].reverse(),true)+factorsOf(chief),action('sample-chief','Show a chief series')+action('try-chiefUp','Construct your own'))+
       (M.solvable?card('abelian','Abelian extensions',G+' is <b>solvable</b>. First descend the lattice by taking commutator subgroups. Then use the quotients by these terms to build '+G+' from '+one+' by abelian extensions.',
-        example('Derived series',M.chains.derived.map(H=>H.type),' ⊵ ')+route(M.chains.derived,'Construction via the derived series'),action('from-derived','Use the derived series')+action('try-abelian','Construct your own abelian series')):
+        example('Derived series',M.chains.derived.map(H=>H.type),' ⊵ ')+route(M.chains.derived,'Construction via the derived series'),action('from-derived','Use derived series')+action('try-abelian','<span>Construct your own<span class="route-detail"> abelian series</span></span>')):
         failure('derived','solvable','Abelian'))+
-      (M.nilpotent?card('central','Central extensions',G+' is <b>nilpotent</b>. Either central series gives a construction from '+one+' to '+G+'. Each kernel lies in the center of the resulting group.',
-        route(asTop(M.chains.upper,'upper'),'Via the ascending central series')+route(M.chains.lower,'Via the descending central series'),action('from-upper','Use the ascending central series')+action('from-lower','Use the descending central series')+action('try-down','Construct your own central series')):
+      (M.nilpotent?card('central','Central extensions',G+' is <b>nilpotent</b>. Use either central series to build '+G+' from '+one+'. Each kernel is central in the new group.',
+        route(asTop(M.chains.upper,'upper'),'Via the ascending central series')+route(M.chains.lower,'Via the descending central series'),centralAction('upper','ascending')+centralAction('lower','descending')+action('try-down','Construct your own central series')):
         failure('lower','nilpotent','Central'))+
-      card('ladders','Chutes & ladders','Choose any normal subgroup of '+G+'. Follow the blue arrows up or the red arrows down to see maximal central steps.',
-        example('Normal subgroups',[String(M.normals.length)]),action('tab-ladders','Explore chutes & ladders'))+
+      card('ladders','Chutes & ladders','Start at '+m('N ≅ '+pivot.type)+' or choose any normal subgroup. Trace the ascending central series by following blue arrows from '+one+', or the descending central series by following red arrows from '+G+'.',
+        example('Normal subgroups',[String(M.normals.length)],'','','row-normal')+
+        example('Maximal central ascent',['Z/N = Z(G/N)'],'','','row-upper')+
+        example('Maximal central descent',['L = [G,N]'],'','','row-lower'),
+        action('exploreLadders-'+pivot.id,'Explore chutes & ladders'))+
       card('compare','Compare series','Trace the derived series and both central series on one lattice. See where their terms coincide or stabilize.',
-        example('Derived series',M.chains.derived.map(H=>H.type),' ⊵ '),action('tab-compare','Compare all three series'))+'</div>'+
+        seriesRow('Ascending central series',M.chains.upper,true,'row-upper')+
+        seriesRow('Descending central series',M.chains.lower,false,'row-lower')+
+        seriesRow('Derived series',M.chains.derived,false,'row-derived'),action('tab-compare','Compare all three series'))+'</div>'+
       '<div class="route-theorems"><p>A finite group is <b>solvable</b> if and only if it can be built from '+one+' by iterated <b>abelian extensions</b>.</p><p>A finite group is <b>nilpotent</b> if and only if it can be built from '+one+' by iterated <b>central extensions</b>.</p></div>';
     overviewFigures();
   }
@@ -1049,6 +1060,7 @@
       try{localStorage.setItem('group-extensions.side',side)}catch{}
       if(S)start(M.A.key,S.kind,new URLSearchParams(serial().split('?')[1]));else home();return
     }
+    if(key==='exploreLadders'){navigate(M.A.key,'ladders',{focus:arg});return}
     if(key==='tab'){
       const kind=modes[arg][0];
       if(S&&arg===S.topic&&arg!=='build')return;

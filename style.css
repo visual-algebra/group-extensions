@@ -574,6 +574,14 @@ body.expanded{overflow:hidden}
 .route-example>div{overflow-wrap:anywhere}
 .route-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
 .route-choice{color:var(--deep);border:1px solid var(--border);padding:8px 11px;font-size:13px;white-space:normal;text-align:left}
+#construction-menu .moves-abelian{container-type:inline-size}
+.moves-abelian .route-choice{padding-inline:6px;width:auto}
+@container (max-width:414px){
+  .moves-abelian .route-detail{display:none}
+}
+@container (max-width:324px){
+  .moves-abelian .route-choice svg{display:none}
+}
 .route-choice:first-child{background:var(--mint);border-color:transparent}
 .route-choice:hover{border-color:var(--teal);background:#d9f3ed}
 .route-theorems{padding:10px 20px;border-left:3px solid var(--teal);background:white}
@@ -585,7 +593,7 @@ body.expanded{overflow:hidden}
 .concept-head .thumb{width:30%;height:86px;flex:none;pointer-events:none}
 .concept-head h3{font-size:21px}
 .concept-head h3:before{display:none}
-.thumb .cover:not(.traversed){stroke:#d5dfe3;stroke-width:calc(.55 * var(--heavy))!important}
+.thumb .cover:not(.traversed):not(.factor-cover){stroke:#d5dfe3;stroke-width:calc(.55 * var(--heavy))!important}
 .thumb .cover.traversed{stroke:var(--move-edge)!important;stroke-width:var(--heavy)!important}
 .thumb .steps g{stroke-width:calc(.78 * var(--heavy))!important}
 #landing .route-card{color:var(--ink);transition:border-color .15s}
@@ -634,3 +642,18 @@ body.expanded{overflow:hidden}
 #landing.paired .route-card h4{margin-top:6px}
 .chapter-preview .ladder-caption{font:italic 12px Georgia,serif}
 .chapter-preview .sequence path[stroke-dasharray]{stroke-width:2.1}
+
+#construction-menu .row-normal{background:#f3f0fc;color:#60469c}
+#construction-menu .row-upper{background:#eff5ff;color:#153fa2}
+#construction-menu .row-lower{background:#fff1f0;color:#aa2421}
+#construction-menu .row-derived{background:#eaf8ef;color:#146841}
+#construction-menu .moves-ladders .route-example{justify-content:space-between}
+#construction-menu .moves-central .route-links:has([data-do=from-upper]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#construction-menu [data-do=try-down]{grid-column:1/-1;justify-self:start}
+#construction-menu .moves-central .route-choice{justify-content:space-between;padding-inline:9px}
+#construction-menu .route-example{padding:9px 12px;gap:4px 10px}
+#construction-menu .moves-central{container-type:inline-size}
+#construction-menu .moves-central :is([data-do=from-upper],[data-do=from-lower]){padding-inline:4px;justify-content:center;text-align:center}
+@container(min-width:386px) and (max-width:403px){#construction-menu .moves-central :is([data-do=from-upper],[data-do=from-lower]){font-size:12.4px}}
+@container(max-width:385px){.moves-central .central-word{display:none}}
+@container(max-width:305px){#construction-menu .moves-central .route-links:has([data-do=from-upper]){grid-template-columns:1fr}.moves-central .central-word{display:inline}}
