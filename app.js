@@ -135,6 +135,8 @@
     if(location.hash===url)route();else location.hash=url;
   }
   function header(){
+    $('group-head').hidden=!S;
+    $('group-head').innerHTML=S?groupHeading():'';
     $('topics').hidden=!S;
     $('topics').innerHTML=S?Object.entries(topics).map(([k,text])=>btn('tab-'+k,text,'','aria-pressed="'+(S.topic===k)+'"')).join(''):'';
     $('tools').innerHTML='<a class="back-home" href="#home">'+icon('home')+'Home</a>'+
@@ -149,20 +151,76 @@
     nilpotent:['Nilpotent groups',e=>e.nilpotent],
     nonnilpotent:['Non-nilpotent groups',e=>!e.nilpotent]
   };
-  let groupFilter='all';
+  let groupFilter='all',browseView='names',visualSort='rich',nameSort='family';
+  const filters={derivedLength:'',nilpotencyClass:''};
+  function metricSelect(field,label){
+    const values=[...new Set(Series.entries.map(e=>e[field]).filter(Number.isInteger))].sort((a,b)=>a-b);
+    return '<select aria-label="'+label+'" data-metric="'+field+'"><option value="">'+label+' · Any</option>'+
+      values.map(n=>'<option value="'+n+'"'+(filters[field]===String(n)?' selected':'')+'>'+label+' = '+n+'</option>').join('')+'</select>';
+  }
+  // Draw only the visible previews. Join node centers because full-size covers
+  // end at the boundaries of text labels, which are absent at this scale.
+  const previewObserver=new IntersectionObserver(changes=>{
+    for(const {target,isIntersecting} of changes){
+      if(!isIntersecting||!target.isConnected)continue;
+      previewObserver.unobserve(target);
+      const key=target.closest('a').dataset.group,model=Series.model(key,side);
+      const diagram=target.dataset.preview==='diagrams';
+      const source=document.createElement('template');
+      source.innerHTML=model.D.lattice({...model.settings,diagram,index:false,order:false,types:true,subClasses:false});
+      const svg=source.content.querySelector('svg'),points=new Map();
+      for(const node of svg.querySelectorAll('[data-sub]')){
+        const {e:x,f:y}=node.transform.baseVal.getItem(0).matrix;
+        points.set(node.dataset.sub,{x,y});
+      }
+      const {width,height}=svg.viewBox.baseVal,unit=Math.max(width/210,height/140);
+      const r=unit*(points.size>100?1.6:points.size>40?2.6:points.size>20?3.5:4.6);
+      let lines='',dots='';
+      for(const edge of svg.querySelectorAll('.cover')){
+        const a=points.get(edge.dataset.bottom),b=points.get(edge.dataset.top);
+        lines+='M'+a.x+' '+a.y+'L'+b.x+' '+b.y;
+      }
+      for(const [id,{x,y}] of points){
+        const h=model.A.byId[id];
+        dots+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+(h.normal?'#168473':'white')+'" stroke="#23575a" stroke-width="'+Math.min(r*.4,unit*1.3)+'"/>';
+      }
+      target.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" aria-hidden="true"><path d="'+lines+'" fill="none" stroke="#80979e" stroke-width="'+unit*(points.size>80?.65:1.35)+'"/>'+dots+'</svg>'+
+        '<small>'+plural(model.subs.length,'subgroup')+' · '+Series.catalog.get(key).classCount+(model.subs.length===1?' class':' classes')+'</small>';
+    }
+  },{rootMargin:'200px'});
+  function refreshDirectories(){
+    document.querySelectorAll('.directory-head').forEach(head=>fillList(head.parentNode));
+  }
   function directory(){
     const options=Object.entries(groupFilters).map(([key,[label,match]])=>
       '<option value="'+key+'"'+(key===groupFilter?' selected':'')+'>'+label+' ('+Series.entries.filter(match).length+')</option>').join('');
-    return '<div class="directory-head"><h2>Explore a group</h2><select class="group-filter" aria-label="Filter groups by property">'+options+'</select>'+switcher({family:'By family',order:'By order'},sort)+'</div><div class="group-list"></div>';
+    return '<div class="directory-head"><h2>Explore a group</h2>'+
+      switcher({names:'Names',lattices:'Lattices',diagrams:'Diagrams'},browseView)+switcher({family:'By family',order:'By order',rich:'Most subgroups',classes:'Most classes'},sort)+
+      '<div class="browse-filters"><select class="group-filter" aria-label="Filter groups by property">'+options+'</select>'+
+      metricSelect('derivedLength','Derived length')+metricSelect('nilpotencyClass','Nilpotency class')+
+      btn('clear-filters','Clear filters','text-button')+'<small role="status"></small></div></div><div class="group-list"></div>';
   }
   function fillList(host){
-    const keys=sort==='family'?['Cyclic','Abelian','Dihedral groups','Dicyclic groups','Other named groups','Other direct products','Other semidirect products']:[...new Set(Series.entries.map(e=>e.size))];
-    const link=e=>'<a data-group="'+e.key+'"'+(M?.A.key===e.key&&S?' aria-current="true"':'')+' href="'+href(e.key,'build')+'" title="'+(e.title||plain(e.type))+' · Order '+e.size+'">'+m(e.key==='D3'?'D_3 ≅ S_3':e.key==='2I'?'2I ≅ SL_2(ℤ_5)':e.type)+(sort==='family'&&e.family!=='Cyclic'?'<small>'+e.size+'</small>':'')+'</a>';
-    host.querySelector('.group-list').innerHTML=keys.map(k=>{
-      const entries=Series.entries.filter(e=>(sort==='family'?e.family:e.size)===k&&groupFilters[groupFilter][1](e));
+    const head=host.querySelector('.directory-head'),list=host.querySelector('.group-list'),visual=browseView!=='names';
+    head.querySelector('.group-filter').value=groupFilter;
+    head.querySelectorAll('[data-metric]').forEach(el=>el.value=filters[el.dataset.metric]);
+    head.querySelectorAll('.switch button').forEach(b=>b.setAttribute('aria-pressed',[sort,browseView].includes(b.dataset.do)));
+    head.querySelector('[data-do=clear-filters]').hidden=groupFilter==='all'&&!Object.values(filters).some(Boolean);
+    const matches=Series.entries.filter(e=>groupFilters[groupFilter][1](e)&&Object.entries(filters).every(([k,v])=>!v||e[k]===Number(v)));
+    head.querySelector('[role=status]').textContent=plural(matches.length,'group')+(visual?' · Filled dots are normal subgroups':'');
+    const metric={rich:'subgroupCount',classes:'classCount'}[sort];
+    if(metric)matches.sort((a,b)=>b[metric]-a[metric]);
+    const keys=metric?[sort==='rich'?'Most subgroups':'Most conjugacy classes of subgroups']:sort==='family'?['Cyclic','Abelian','Dihedral groups','Dicyclic groups','Other named groups','Other direct products','Other semidirect products']:[...new Set(matches.map(e=>e.size))];
+    const link=e=>'<a data-group="'+e.key+'"'+(M?.A.key===e.key&&S?' aria-current="true"':'')+' href="'+href(e.key,'build',visual?{diagram:+(browseView==='diagrams')}:{})+'" title="'+(e.title||plain(e.type))+' · Order '+e.size+'">'+
+      (visual?'<span class="browse-preview" data-preview="'+browseView+'"></span>':'')+
+      m(e.key==='D3'?'D_3 ≅ S_3':e.key==='2I'?'2I ≅ SL_2(ℤ_5)':e.type)+(metric&&!visual?'<small>'+e[metric]+'</small>':sort!=='order'&&(visual||e.family!=='Cyclic')?'<small>'+(visual?'Order ':'')+e.size+'</small>':'')+'</a>';
+    list.querySelectorAll('[data-preview]').forEach(el=>previewObserver.unobserve(el));
+    list.classList.toggle('visual-groups',visual);
+    list.innerHTML=keys.map(k=>{
+      const entries=metric?matches:matches.filter(e=>(sort==='family'?e.family:e.size)===k);
       return entries.length?'<div><small>'+(sort==='order'?'Order '+k:({Cyclic:'Cyclic groups',Abelian:'Other abelian groups'})[k]||k)+'</small>'+entries.map(link).join('')+'</div>':'';
-    }).join('');
-    host.querySelectorAll('.directory-head button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.do===sort));
+    }).join('')||'<p>No groups match these filters. Try another combination or clear the filters.</p>';
+    list.querySelectorAll('[data-preview]').forEach(el=>previewObserver.observe(el));
   }
   function miniature(key,kind){
     const model=M?.A.key===key&&S?M:Series.model(key,side);
@@ -444,7 +502,47 @@
     return '<div class="arrow-switches" role="group" aria-label="Maximal central arrows">'+
       toggle('arrow-upper','↑ Ascents',arrowOn('upper'))+toggle('arrow-lower','↓ Descents',arrowOn('lower'))+'</div>';
   }
-  const groupPicker=()=>btn('groups',m(M.G.type)+icon('down',19),'group-select','aria-label="Choose a group"')+'<span class="badge">Order '+M.A.size+'</span>';
+  let hideOverviewGraph=false;
+  function groupName(){
+    const {A}=M,alias=({AGL18:affineProduct,'2I':'SL_2(ℤ_5)',SL23:'2T',D3:'S_3'})[A.key];
+    return m(M.G.type)+(alias?' '+m('≅ '+alias):'');
+  }
+  function lmfdb(){
+    const id=M.A.size+'.'+M.A.gap;
+    return '<a href="https://www.lmfdb.org/Groups/Abstract/'+id+'" class="db-link" target="_blank" rel="noopener noreferrer" title="Open '+id+' in the LMFDB">LMFDB ↗</a>';
+  }
+  function groupHeading(){
+    const property=(holds,text)=>'<span class="badge'+(holds?'':' warn')+'">'+text+'</span>';
+    return '<div class="pair">'+btn('groups','Explore '+groupName()+icon('down',16),'group-select','title="Choose a group"')+
+      (M.A.title?'<span class="group-description">'+M.A.title+'</span>':'')+'</div>'+
+      '<div class="pair"><span class="badge">Order '+M.A.size+'</span>'+
+      property(M.solvable,M.solvable?'Solvable · derived length '+(M.chains.derived.length-1):'Not solvable')+
+      property(M.nilpotent,M.nilpotent?'Nilpotent · class '+(M.chains.lower.length-1):'Not nilpotent')+'</div>'+
+      '<div class="actions">'+lmfdb()+btn('properties','Group properties','outline')+'</div>';
+  }
+  function groupProperties(){
+    const {A,G}=M;
+    const row=(key,value)=>'<dt>'+key+'</dt><dd>'+value+'</dd>';
+    const orders=new Map();
+    for(const x of A.elements){
+      const n=A.order(x);
+      orders.set(n,(orders.get(n)||0)+1);
+    }
+    const gcd=(a,b)=>b?gcd(b,a%b):a;
+    const exponent=[...orders.keys()].reduce((a,b)=>a*b/gcd(a,b),1);
+    dialog('Group properties','<h3>'+groupName()+'</h3><dl class="group-facts">'+
+      row('Group',A.title||Series.catalog.get(A.key).family)+
+      row('GAP SmallGroup ID','['+A.size+', '+A.gap+'] '+lmfdb())+
+      row('Order',A.size)+row('Exponent',exponent)+
+      row('Center '+m('Z(G)'),m(A.center.type))+
+      row('Commutator subgroup',m(A.derived.type))+
+      row('Abelianization',m(M.type(G,A.derived)))+
+      row('Subgroups',M.normals.length+' normal out of '+M.subs.length)+
+      row('Derived length',M.solvable?M.chains.derived.length-1:'Not solvable')+
+      row('Nilpotency class',M.nilpotent?M.chains.lower.length-1:'Not nilpotent')+
+      row('Composition series',seriesCount('composition'))+row('Chief series',seriesCount('chief'))+
+      row('Element orders',[...orders].sort(([a],[b])=>a-b).map(([n,count])=>count+' of order '+n).join(' · '))+'</dl>');
+  }
   function seriesMoves(kind,H,guided=S.guided){
     const moves=M.moves(kind,H);
     return guided&&kind==='abelian'?moves.filter(K=>K.normal):moves;
@@ -456,9 +554,11 @@
   }
   function overviewFigures(){
     const host=$('overview-figures');
+    host.classList.toggle('lattice-only',hideOverviewGraph);
+    host.style.setProperty('--solo-height',Math.min(610,325+M.subs.length*7)+'px');
     host.classList.toggle('tall-diagram',M.A.key==='Q64'&&prefs.diagram);
-    host.innerHTML='<section class="pane" id="overview-cayley"><div class="pane-head"><h3>Cayley graph</h3>'+diagramTeX('the Cayley graph')+'</div><div class="overview-image"></div></section>'+
-      '<section class="pane" id="overview-lattice"><div class="pane-head">'+switcher({'view-lattice':'Lattice','view-diagram':'Diagram'},prefs.diagram?'view-diagram':'view-lattice')+diagramTeX('the subgroup lattice')+'</div><div class="overview-image"></div></section>'+
+    host.innerHTML='<section class="pane" id="overview-cayley"><div class="pane-head"><h3>Cayley graph</h3><div class="actions">'+btn('overview-graph','Hide','text-button','aria-label="Hide Cayley graph"')+diagramTeX('the Cayley graph')+'</div></div><div class="overview-image"></div></section>'+
+      '<section class="pane" id="overview-lattice"><div class="pane-head">'+switcher({'view-lattice':'Lattice','view-diagram':'Diagram'},prefs.diagram?'view-diagram':'view-lattice')+(hideOverviewGraph?btn('overview-graph','Show Cayley graph','outline'):'')+diagramTeX('the subgroup lattice')+'</div><div class="overview-image"></div></section>'+
       '<div class="overview-hint" aria-live="polite"></div>';
     const svg=Draw.lattice(M,{settings:{...prefs,latticeLayout:S.layout},normals:prefs.normals});
     for(const node of svg.querySelectorAll('[data-sub]')){
@@ -476,6 +576,10 @@
       node.classList.toggle('standing',selected);
       node.setAttribute('aria-pressed',String(selected));
     }
+    if(hideOverviewGraph){
+      host.querySelector('.overview-hint').innerHTML=H?'Selected '+named(H)+btn('inspect-clear','Clear','text-button'):'';
+      return;
+    }
     host.querySelector('#overview-cayley .overview-image').replaceChildren(Draw.cayley(M,H,false));
     host.querySelector('.overview-hint').innerHTML=H?
       'Showing '+named(H)+(prefs.diagram&&!H.normal?' (one representative of the class)':'')+btn('inspect-clear','Clear','text-button'):
@@ -492,6 +596,10 @@
       '<ul>'+rows.map(row=>'<li><span>'+sequence(row.terms)+'</span><b>× '+row.count.toLocaleString('en-US')+'</b></li>').join('')+'</ul>'+
       '<p>'+invariant+'</p>';
     return {name,count:seriesCount(kind),breakdown,invariant,sample:sequence(rows[0].terms)};
+  }
+  function characterization(topic){
+    const abelian=topic==='abelian';
+    return 'A finite group is <b>'+(abelian?'solvable':'nilpotent')+'</b> if and only if it can be built from '+m('C_1')+' by iterated <b>'+(abelian?'abelian':'central')+' extensions</b>.';
   }
   function constructionMenu(){
     const G=m(M.G.type),one=m('C_1');
@@ -527,18 +635,21 @@
         stableRow('upper','Ascending central series')+stableRow('lower','Descending central series'):
         stableRow('derived','Derived series');
       const traces=central?
-        '<div class="trace-pair">'+action('try-upper','Trace ascending series')+action('try-lower','Trace descending series')+'</div>'+ownCentral:
+        '<div class="trace-pair">'+action('try-upper','<span>Trace ascending<span class="trace-detail"> series</span></span>')+action('try-lower','<span>Trace descending<span class="trace-detail"> series</span></span>')+'</div>'+ownCentral:
         action('try-derived','Trace the derived series')+action('try-abelian','Try your own abelian series');
       return card(central?'central':'abelian',word+' extensions',
         G+' is <b>not '+property+'</b>. No sequence of '+word.toLowerCase()+' extensions starting at '+one+' reaches '+G+'. '+
         (central?'The repeated terms show where the two central series stabilize.':'The repeated term shows where the derived series stabilizes.'),
         rows,action('why-'+kind,'Why isn’t '+G+' '+property+'?')+traces);
     };
-    const property=(holds,text)=>'<span class="badge'+(holds?'':' warn')+'">'+text+'</span>';
-    $('controls').innerHTML='<div class="pair">'+groupPicker()+
-      property(M.solvable,M.solvable?'Solvable · derived length '+(M.chains.derived.length-1):'Not solvable')+
-      property(M.nilpotent,M.nilpotent?'Nilpotent · class '+(M.chains.lower.length-1):'Not nilpotent')+'</div>';
-    $('construction-menu').innerHTML='<details id="overview-details" open><summary>Explore '+G+(M.A.key==='AGL18'?' '+m('≅ '+affineProduct):'')+'</summary><div id="overview-figures"></div></details>'+
+    const {upper,lower,derived}=M.chains;
+    let comparison='Trace the derived series and both central series on one lattice. See where their terms coincide or stabilize.';
+    if(!M.solvable&&lower.length===derived.length&&lower.every((H,i)=>H===derived[i])){
+      comparison='Trace all three series on one lattice. The derived and descending central series '+
+        (lower.length===1?'both stay at '+G+' because '+m('[G,G] = G')+'.':'coincide and stabilize at '+m(lower.at(-1).type)+'.')+
+        (upper.length===1?' The ascending central series stays at '+one+' because the center is trivial.':' The ascending central series stops at '+m(upper.at(-1).type)+'.');
+    }
+    $('construction-menu').innerHTML='<div id="overview-details"><div id="overview-figures"></div></div>'+
       (M.G===M.one?'<p>The starting group is already the goal. No extensions are needed.</p>':
       '<h2>Choose a series or build '+G+' from '+one+' via iterated extensions.</h2>')+'<div class="route-grid">'+
       card('composition','Composition series','Climb down the subgroup lattice of '+G+' by choosing a <b>maximal normal subgroup</b> of the current group at each step. Each quotient is simple.',
@@ -556,11 +667,11 @@
         example('Maximal central ascent',['Z/N = Z(G/N)'],'','','row-upper')+
         example('Maximal central descent',['L = [G,N]'],'','','row-lower'),
         action('exploreLadders-'+pivot.id,'Explore the diagram'))+
-      card('compare','Compare series','Trace the derived series and both central series on one lattice. See where their terms coincide or stabilize.',
+      card('compare','Compare series',comparison,
         seriesRow('Ascending central series',M.chains.upper,true,'row-upper')+
         seriesRow('Descending central series',M.chains.lower,false,'row-lower')+
         seriesRow('Derived series',M.chains.derived,false,'row-derived'),action('tab-compare','Compare all three series'))+'</div>'+
-      '<div class="route-theorems"><p>A finite group is <b>solvable</b> if and only if it can be built from '+one+' by iterated <b>abelian extensions</b>.</p><p>A finite group is <b>nilpotent</b> if and only if it can be built from '+one+' by iterated <b>central extensions</b>.</p></div>';
+      '<div class="route-theorems"><p>'+characterization('abelian')+'</p><p>'+characterization('central')+'</p></div>';
     for(const card of $('construction-menu').querySelectorAll('.route-card')){
       card.querySelector('.route-title').dataset.do=card.querySelector('.route-links button').dataset.do;
     }
@@ -568,7 +679,7 @@
   }
   function controls(c){
     const {kind,t,game,build}=c;
-    const choose=groupPicker();
+
     let options='';
     if(t==='composition')options='<span class="caption">Simple descents</span>';
     if(t==='chief')options=switcher({'mode-chiefUp':'↑ Ascend','mode-chief':'↓ Descend'},'mode-'+kind);
@@ -585,7 +696,7 @@
       (t==='compare'&&S.focus?clear:'')+restart(first&&!S.focus)+tool('undo','undo',game?'Undo':'Previous step',first)+
       btn('play',icon(timer?'pause':'play',15)+(timer?'Pause':end?'Replay':'Play'),'outline',!game&&!S.limit||game&&end&&first?'disabled':'')+
       btn('next',icon('forward',15)+'Step','primary',end?'disabled':'');
-    $('controls').innerHTML='<div class="pair">'+choose+'</div>'+(options?'<div class="maps">'+options+'</div>':'')+'<div class="actions">'+playback+'</div>';
+    $('controls').innerHTML=(options?'<div class="maps">'+options+'</div>':'')+'<div class="actions">'+playback+'</div>';
     $('bar').innerHTML='<div class="options">'+(c.map?'':toggle('seq','Exact sequences',prefs.seq))+
       toggle('graph','Cayley graph',prefs.graph)+btn('settings',icon('more')+'Display','quiet')+'</div>'+
       '<div class="actions" id="exports">'+btn('tex','View TeX','view-tikz')+tool('svg','download','Download SVG')+tool('copy','link','Copy link to this view')+
@@ -954,24 +1065,31 @@
       }
       const fact={composition:'Maximal normal means there is no larger proper subgroup normal in the current group. The step can cross several lattice edges.',
         chief:'Every term must be normal in the original group. A chief factor need not be simple.',
-        abelian:'An abelian descent puts an abelian group on the right of the sequence. To build with abelian kernels, use successive quotients along the derived series.',
-        central:'A central step puts the factor in the center of a quotient of the original group. The commutator uses all of '+m('G')+'.'}[t];
-      notes='<p>'+fact+'</p>';
+        abelian:'A descent from '+m('H')+' to '+m('N')+' has abelian quotient '+m('H/N')+' exactly when '+m('[H,H] ≤ N')+'. The derived series takes '+m('N = [H,H]')+' at each step.',
+        central:'For a central step, every element of '+m('H/N')+' must commute with every element of '+m('G/N')+'. '+
+          'So '+m('N')+' must contain '+m('[G,H]')+', generated by commutators '+m('ghg')+'<sup>−1</sup>'+m('h')+'<sup>−1</sup>'+' with '+m('g ∈ G')+' and '+m('h ∈ H')+'. '+
+          'For an abelian step, both elements come from '+m('H')+', so it suffices that '+m('[H,H] ≤ N')+'.'}[t];
+      const extensionTab=t==='abelian'||t==='central';
+      notes=extensionTab?'<div class="route-theorems"><p>'+characterization(t)+'</p><p>'+fact+'</p></div>':'<p>'+fact+'</p>';
       const rebuild=complete&&chain.length>1&&c.validTower&&(t==='chief'||chain.slice(1).every((K,i)=>M.le(M.derived(chain[i]),K)));
       if(rebuild)read+=btn('rebuild','Build from this series','primary');
       if(t==='composition'||t==='chief')notes+=btn('other-game',t==='composition'?'Try a chief series':'Try a composition series','outline');
-      else if(!rebuild)notes+=btn('build-this','See the extensions','outline');
-      if(blocked)notes+=btn('tab-compare','Compare series','outline');
+      else if(!rebuild){
+        if((t==='abelian'?M.solvable:M.nilpotent)&&M.G!==M.one)notes+=btn('build-this','See the extensions','outline');
+        else if(M.G!==M.one)notes+=btn('tab-compare','Compare series','outline');
+      }
     }else if(build){
       const chief=S.from==='chief',a=S.from==='derived',good=chief||(a?M.solvable:M.nilpotent);
       const residue=S.from==='upper'?M.type(M.G,chain[0]):chain.at(-1).type;
       const current=M.type(M.G,chain[S.n]);
       read='<div class="trail"><b>Construction</b><span>'+chain.map((H,i)=>btn('step-'+i,m(M.type(M.G,H)),i===S.n?'now':i>S.n?'future':'')).join(' → ')+'</span></div>';
-      if(!good)read+='<p class="caution">'+(S.from==='upper'?'The remaining quotient '+m(residue)+' has trivial center. This route would have to start there instead of at 1.':'The series stabilizes at '+m(residue)+'. The construction reaches only '+m(M.type(M.G,chain.at(-1)))+', a quotient of '+m('G')+'.')+'</p>';
+      if(!good&&!S.limit){
+        read='<p class="caution">'+(a?'The group is perfect. Its commutator subgroup is the whole group, so the only abelian quotient is trivial.':S.from==='upper'?'The center is trivial. No nontrivial central ascent is possible.':'Every central descent is also an abelian descent. Here the commutator subgroup is the whole group, so neither descent is possible.')+'</p>';
+      }else if(!good)read+='<p class="caution">'+(S.from==='upper'?'The remaining quotient '+m(residue)+' has trivial center. This route would have to start there instead of at 1.':'The series stabilizes at '+m(residue)+'. The construction reaches only '+m(M.type(M.G,chain.at(-1)))+', a quotient of '+m('G')+'.')+'</p>';
       else read+='<p>'+m(current)+' '+(S.n?'has been built with '+S.n+' '+(chief?'chief factor':(a?'abelian':'central')+' extension')+(S.n===1?'':'s')+'.':'is the starting group.')+'</p>';
       if(S.n)read+=btn('kernel','Check kernel','outline');
       notes=(!prefs.seq&&c.rowList.length?'<div><h3>Read the extensions in order</h3>'+c.rowList.slice().reverse().map(r=>'<p>'+quotientText(r)+'</p>').join('')+'</div>':'')+
-        (S.custom?btn('return-series','Trace your series','outline'):btn('open-'+S.from,'Trace the series','outline'));
+        (!good?btn('tab-compare','Compare series','outline'):S.custom?btn('return-series','Trace your series','outline'):btn('open-'+S.from,'Trace the series','outline'));
     }else if(t==='compare'){
       const H=S.focus;
       read=H?'<div class="trail"><b>Selected</b>'+named(H)+'<span>'+tracks.flatMap(k=>M.chains[k].flatMap((h,i)=>h===H?[term(k,i)]:[])).join(' · ')+'</span>'+'</div>':
@@ -989,6 +1107,7 @@
     $('notes').innerHTML=notes;
   }
   function render(){
+    $('controls').hidden=S.menu;
     $('construction-menu').hidden=!S.menu;
     $('paper').hidden=$('notes').hidden=S.menu;
     if(S.menu){constructionMenu();save();return}
@@ -1122,14 +1241,26 @@
     if(act==='play'){replay();return}
     stop();hover=null;notice='';activeRow=-1;
     if(act==='close'){$('dialog').close();return}
+    if(act==='properties'){groupProperties();return}
+    if(act==='overview-graph'){
+      const selected=S.inspected;
+      hideOverviewGraph=!hideOverviewGraph;
+      overviewFigures();
+      if(selected)inspectOverview(selected);
+      return;
+    }
     if(act==='series-count'){
       const info=seriesInfo(S.topic,S.kind==='chiefUp');
       dialog(info.name+' series of '+m(M.G.type),'<div class="series-summary"><b>'+info.count+'</b>'+info.breakdown+'</div>');return;
     }
     if(act==='help'){help();return}
     if(act==='groups'){dialog('Groups',directory(),true);fillList($('dialog'));$('dialog').querySelector('.group-filter').focus();return}
-    if(act==='family'||act==='order'&&(!$('dialog').open||$('dialog').querySelector('.directory-head'))){
-      sort=act;fillList($('dialog').open?$('dialog'):$('directory'));return;
+    if(['family','order','rich','classes'].includes(act)&&(!$('dialog').open||$('dialog').querySelector('.directory-head'))){
+      sort=act;if(browseView==='names')nameSort=act;else visualSort=act;refreshDirectories();return;
+    }
+    if(['names','lattices','diagrams'].includes(act)){browseView=act;sort=act==='names'?nameSort:visualSort;refreshDirectories();return}
+    if(act==='clear-filters'){
+      groupFilter='all';filters.derivedLength=filters.nilpotencyClass='';refreshDirectories();return;
     }
     if(act==='side'){
       const option=(hand,title,note,first,result,step,coset)=>btn('side-'+hand,
@@ -1337,13 +1468,8 @@
     preview(entering?byId(item.dataset.pick||item.dataset.member||item.dataset.sub||item.dataset.term):null);
   });
   document.addEventListener('change',e=>{
-    if(e.target.matches('.group-filter')){
-      groupFilter=e.target.value;
-      document.querySelectorAll('.group-filter').forEach(select=>{
-        select.value=groupFilter;
-        fillList(select.closest('dialog,#directory'));
-      });
-    }
+    if(e.target.matches('.group-filter')){groupFilter=e.target.value;refreshDirectories()}
+    if(e.target.dataset.metric){filters[e.target.dataset.metric]=e.target.value;refreshDirectories()}
     if(e.target.id==='normal-pick'){S.focus=byId(e.target.value);render()}
     if(e.target.id==='layout'){S.layout=e.target.value;render()}
   });

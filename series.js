@@ -8,15 +8,37 @@ const Series=(()=>{
     {key:'Dic6',type:'Dic_6',size:12,family:'Dicyclic groups'},
     ...Catalogue.entries.map(e=>({...e}))
   ].sort((a,b)=>a.size-b.size);
-  // Precomputed from the derived and central series to avoid building every lattice on load.
-  // test/series.cjs checks both flags against every model.
-  const nonsolvable=new Set(["A5","S5","A5xC2","2I"]);
-  const nonnilpotent=new Set(["D3","D5","D6","Dic6","A4","D7","D9","D3xC3","C3rtD3","D10","Dic10","AGL15","C7rtC3","D11","D12","C3rtC8","C3rtD4","Dic6xC2","D3xC4","D3xV4","Dic12","S4","A4xC2","SL23","D13","D14","Dic14","D15","D3xC5","D5xC3","A4xC3","V4rtC9","C5rtC8","C7rtC6","S4xC2","C3rtC16","GL23","C3rtDQ8","2O","AGL18","A5","C7rtC9","Q8rtC9","C5rtC16","C3rtC32","V4rtC27","S5","A5xC2","2I","Q8rtC27"]);
-  for(const e of entries){
-    e.solvable=!nonsolvable.has(e.key);
-    e.nilpotent=!nonnilpotent.has(e.key);
+  // Indexed by length/class so browsing never requires constructing every group.
+  // test/series.cjs verifies these values against all computed chains.
+  const metrics={
+  "derivedLength": {
+    "0": ["C1"],
+    "1": ["C2","C3","C4","V4","C5","C6","C7","C8","C4xC2","C2x3","C9","C3xC3","C10","C11","C12","C6xC2","C13","C14","C15","C16","C8xC2","C4xC4","C4xV4","C2x4","C17","C18","C6xC3","C19","C20","C10xC2","C21","C22","C23","C24","C12xC2","C6xV4","C25","C5xC5","C26","C27","C9xC3","C3x3","C28","C14xC2","C29","C30","C31","C32","C16xC2","C8xC4","C8xV4","C4xC4xC2","C4xC2x3","C2x5","C16xC4","C9xC9"],
+    "2": ["D3","D4","Q8","D5","D6","Dic6","A4","D7","D8","SD8","SA8","DQ8","Q16","C4rtC4","D4xC2","Q8xC2","V4rtC4","D9","D3xC3","C3rtD3","D10","Dic10","AGL15","C7rtC3","D11","D12","C3rtC8","C3rtD4","Dic6xC2","D4xC3","Q8xC3","D3xC4","D3xV4","Dic12","A4xC2","D13","Heis3","C9rtC3","D14","Dic14","D15","D3xC5","D5xC3","Eplus","Eminus","W4","WV","C8rt5C4","D16","SD16","SA16","DQ16","C8dotC4","Q32","A4xC3","V4rtC9","C5rtC8","C7rtC6","C3rtC16","C3rtDQ8","AGL18","C7rtC9","C16rt5C4","C16rt9C4","Q64","C5rtC16","C9rt4C9","C3rtC32","V4rtC27"],
+    "3": ["S4","SL23","S4xC2","Q8rtC9","Q8rtC27"],
+    "4": ["GL23","2O"]
+  },
+  "nilpotencyClass": {
+    "0": ["C1"],
+    "1": ["C2","C3","C4","V4","C5","C6","C7","C8","C4xC2","C2x3","C9","C3xC3","C10","C11","C12","C6xC2","C13","C14","C15","C16","C8xC2","C4xC4","C4xV4","C2x4","C17","C18","C6xC3","C19","C20","C10xC2","C21","C22","C23","C24","C12xC2","C6xV4","C25","C5xC5","C26","C27","C9xC3","C3x3","C28","C14xC2","C29","C30","C31","C32","C16xC2","C8xC4","C8xV4","C4xC4xC2","C4xC2x3","C2x5","C16xC4","C9xC9"],
+    "2": ["D4","Q8","SA8","DQ8","C4rtC4","D4xC2","Q8xC2","V4rtC4","D4xC3","Q8xC3","Heis3","C9rtC3","Eplus","Eminus","WV","C8rt5C4","SA16","C16rt5C4","C16rt9C4","C9rt4C9"],
+    "3": ["D8","SD8","Q16","W4","DQ16","C8dotC4"],
+    "4": ["D16","SD16","Q32"],
+    "5": ["Q64"]
   }
+};
+  const classCounts={"C1":1,"C2":2,"C3":2,"C4":3,"V4":5,"C5":2,"D3":4,"C6":4,"C7":2,"D4":8,"Q8":6,"C8":4,"C4xC2":8,"C2x3":16,"C9":3,"C3xC3":6,"D5":4,"C10":4,"C11":2,"D6":10,"Dic6":6,"C12":6,"C6xC2":10,"A4":5,"C13":2,"C14":4,"D7":4,"C15":4,"C16":5,"C8xC2":11,"C4xC4":15,"C4xV4":27,"C2x4":67,"D8":11,"SD8":10,"SA8":10,"DQ8":20,"Q16":9,"C4rtC4":13,"D4xC2":27,"Q8xC2":19,"V4rtC4":17,"C17":2,"C18":6,"C6xC3":12,"D9":6,"D3xC3":9,"C3rtD3":12,"C19":2,"C20":6,"C10xC2":10,"D10":10,"Dic10":6,"AGL15":6,"C21":4,"C7rtC3":4,"C22":4,"D11":4,"C23":2,"C24":8,"C12xC2":16,"C6xV4":32,"D12":16,"C3rtC8":8,"C3rtD4":16,"Dic6xC2":16,"D4xC3":16,"Q8xC3":12,"D3xC4":16,"D3xV4":32,"Dic12":12,"S4":11,"A4xC2":12,"SL23":7,"C25":3,"C5xC5":8,"C26":4,"D13":4,"C27":4,"C9xC3":10,"C3x3":28,"Heis3":11,"C9rtC3":8,"C28":6,"C14xC2":10,"D14":10,"Dic14":6,"C29":2,"C30":8,"D15":8,"D3xC5":8,"D5xC3":8,"C31":2,"Eplus":83,"Eminus":73,"W4":22,"WV":65,"C32":6,"C16xC2":14,"C8xC4":22,"C8rt5C4":20,"C8xV4":38,"C4xC4xC2":54,"C4xC2x3":118,"C2x5":374,"D16":14,"SD16":13,"SA16":13,"DQ16":31,"C8dotC4":15,"Q32":12,"A4xC3":14,"V4rtC9":8,"C5rtC8":8,"C7rtC6":8,"S4xC2":33,"C3rtC16":10,"GL23":16,"C3rtDQ8":40,"2O":13,"AGL18":6,"A5":9,"C7rtC9":6,"C16xC4":29,"C16rt5C4":23,"C16rt9C4":27,"Q64":15,"Q8rtC9":11,"C5rtC16":10,"C9xC9":23,"C9rt4C9":17,"C3rtC32":12,"V4rtC27":11,"S5":19,"A5xC2":22,"2I":12,"Q8rtC27":15};
+  const subgroupCounts={"C1":1,"C2":2,"C3":2,"C4":3,"V4":5,"C5":2,"D3":6,"C6":4,"C7":2,"D4":10,"Q8":6,"C8":4,"C4xC2":8,"C2x3":16,"C9":3,"C3xC3":6,"D5":8,"C10":4,"C11":2,"D6":16,"Dic6":8,"C12":6,"C6xC2":10,"A4":10,"C13":2,"C14":4,"D7":10,"C15":4,"C16":5,"C8xC2":11,"C4xC4":15,"C4xV4":27,"C2x4":67,"D8":19,"SD8":15,"SA8":11,"DQ8":23,"Q16":11,"C4rtC4":15,"D4xC2":35,"Q8xC2":19,"V4rtC4":23,"C17":2,"C18":6,"C6xC3":12,"D9":16,"D3xC3":14,"C3rtD3":28,"C19":2,"C20":6,"C10xC2":10,"D10":22,"Dic10":10,"AGL15":14,"C21":4,"C7rtC3":10,"C22":4,"D11":14,"C23":2,"C24":8,"C12xC2":16,"C6xV4":32,"D12":34,"C3rtC8":10,"C3rtD4":30,"Dic6xC2":22,"D4xC3":20,"Q8xC3":12,"D3xC4":26,"D3xV4":54,"Dic12":18,"S4":30,"A4xC2":26,"SL23":15,"C25":3,"C5xC5":8,"C26":4,"D13":16,"C27":4,"C9xC3":10,"C3x3":28,"Heis3":19,"C9rtC3":10,"C28":6,"C14xC2":10,"D14":28,"Dic14":12,"C29":2,"C30":8,"D15":28,"D3xC5":12,"D5xC3":16,"C31":2,"Eplus":110,"Eminus":78,"W4":34,"WV":106,"C32":6,"C16xC2":14,"C8xC4":22,"C8rt5C4":22,"C8xV4":38,"C4xC4xC2":54,"C4xC2x3":118,"C2x5":374,"D16":36,"SD16":28,"SA16":14,"DQ16":46,"C8dotC4":18,"Q32":20,"A4xC3":30,"V4rtC9":15,"C5rtC8":16,"C7rtC6":26,"S4xC2":98,"C3rtC16":12,"GL23":55,"C3rtDQ8":80,"2O":35,"AGL18":25,"A5":59,"C7rtC9":12,"C16xC4":29,"C16rt5C4":29,"C16rt9C4":29,"Q64":37,"Q8rtC9":21,"C5rtC16":18,"C9xC9":23,"C9rt4C9":23,"C3rtC32":14,"V4rtC27":20,"S5":156,"A5xC2":164,"2I":76,"Q8rtC27":27};
   const catalog=new Map(entries.map(e=>[e.key,e]));
+  for(const [field,buckets] of Object.entries(metrics)){
+    for(const [n,keys] of Object.entries(buckets))for(const key of keys)catalog.get(key)[field]=Number(n);
+  }
+  for(const e of entries){
+    e.classCount=classCounts[e.key];
+    e.subgroupCount=subgroupCounts[e.key];
+    e.solvable=e.derivedLength!==undefined;
+    e.nilpotent=e.nilpotencyClass!==undefined;
+  }
   const cache=new Map();
   function group(key){
     if(!catalog.has(key))throw Error('Unknown group');

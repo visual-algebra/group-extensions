@@ -7,6 +7,9 @@ for(const {key} of Series.entries){
   const {G,one,A,le,normal,normals,subs,chains,solvable,nilpotent,moves,upper,lower,derived,comm}=M;
   assert.equal(Series.catalog.get(key).solvable,solvable,key);
   assert.equal(Series.catalog.get(key).nilpotent,nilpotent,key);
+  assert.equal(Series.catalog.get(key).subgroupCount,subs.length,key);
+  assert.equal(Series.catalog.get(key).derivedLength,solvable?chains.derived.length-1:undefined,key);
+  assert.equal(Series.catalog.get(key).nilpotencyClass,nilpotent?chains.lower.length-1:undefined,key);
   const label=(...args)=>key+' '+args.map(x=>x.id||x).join(' ');
   assert.equal(upper(one),A.center,key);
   assert.equal(derived(G),lower(G),key);
@@ -87,6 +90,8 @@ for(const {key} of Series.entries){
   }
   for(const side of ['left','right']){
     const V=Series.model(key,side);
+    const diagram=V.D.lattice({...V.settings,diagram:true});
+    assert.equal((diagram.match(/data-sub=/g)||[]).length,Series.catalog.get(key).classCount,key);
     const lat=V.D.lattice(V.settings),graph=V.D.cayley(V.settings);
     assert.equal((lat.match(/data-sub=/g)||[]).length,subs.length,key);
     assert.equal((graph.match(/data-v=/g)||[]).length,A.size,key);

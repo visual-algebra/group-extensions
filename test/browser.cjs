@@ -318,8 +318,8 @@ fs.mkdirSync(out,{recursive:true});
         assert.equal(await count(thumb+'.cover.traversed'),direct);
         assert.equal(await count(thumb+'.cover.factor-cover'),intermediate);
       }
-      assert.match(await text('#controls'),/Solvable · derived length 2/);
-      assert.match(await text('#controls'),/Nilpotent · class 5/);
+      assert.match(await text('#group-head'),/Solvable · derived length 2/);
+      assert.match(await text('#group-head'),/Nilpotent · class 5/);
       for(const [kind,total,counts] of [['composition',31,[1,2,4,24]],['chief',3,[1,2]]]){
         const card=loc('#construction-menu .moves-'+kind);
         const summary=card.locator('.series-summary summary');
@@ -348,8 +348,8 @@ fs.mkdirSync(out,{recursive:true});
         await click('construction');
       }
       await goto('S5/build');assert.equal(await count('#construction-menu .route-card'),6);
-      assert.match(await text('#controls'),/Not solvable/);
-      assert.match(await text('#controls'),/Not nilpotent/);
+      assert.match(await text('#group-head'),/Not solvable/);
+      assert.match(await text('#group-head'),/Not nilpotent/);
       await click('why-derived');assert.match(await text('#instruction'),/not solvable/);
       await click('construction');await click('why-lower');assert.match(await text('#instruction'),/not nilpotent/);
       await click('construction');await click('sample-chief');await click('rebuild');await click('finish');

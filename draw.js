@@ -396,9 +396,9 @@ const Draw=(()=>{
           for(const {text,font,width} of labels){
             if(text.getAttribute('transform')?.startsWith('scale('))text.removeAttribute('transform');
             text.removeAttribute('textLength');
-            const fit=width?Math.min(1,available/width):1;
+            const fit=width?Math.min(1.13,available/width):1;
             text.setAttribute('font-size',font*fit);
-            if(fit<1)text.setAttribute('y',Number(text.getAttribute('y'))*fit);
+            if(fit!==1)text.setAttribute('y',Number(text.getAttribute('y'))*fit);
             r=Math.max(r,width*fit/2);
           }
           extents.push([x-r,x+r]);
@@ -406,7 +406,7 @@ const Draw=(()=>{
       }
       const left=Math.min(...extents.map(e=>e[0])),right=Math.max(...extents.map(e=>e[1]));
       const widthUsed=right-left;
-      scale??=Math.min(207/widthUsed,213/Math.max(height,1),18/(+(diagram.querySelector('.subnode text')?.getAttribute('font-size'))||1));
+      scale??=Math.min(207/widthUsed,213/Math.max(height,1),20/(+(diagram.querySelector('.subnode text')?.getAttribute('font-size'))||1));
       const item=shape(svg,'g',{class:'quotient-cell',role:'button',tabindex:0,'data-pair':pair,
         'aria-label':plain(label)+(H?', kernel '+plain(project(H).type):'')});
       shape(item,'rect',{class:'cell-bg',x:1,y:0,width:216,height:269,rx:10});
@@ -441,6 +441,9 @@ const Draw=(()=>{
           if(h===H){
             node.classList.add('kernel');
             const outline=node.querySelector('.outline,.sub-dot');
+            if(outline.localName==='ellipse'){
+              for(const attr of ['rx','ry'])outline.setAttribute(attr,1.13*Number(outline.getAttribute(attr)));
+            }
             outline.style.stroke=color;
             outline.style.strokeWidth=1.55/scale;
           }
