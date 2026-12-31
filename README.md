@@ -8,9 +8,9 @@ On Home, expand **More** in any of the six concept cards for 24 examples per car
 
 ## Collections
 
-Use **Groups → Additional groups → Diagrams** to browse by diagram. The full catalog has 526 groups, including all 137 from Small Group Explorer. **Nonabelian only** leaves 80 original and 288 additional groups. The three collection counts reflect the current filters and view. **Lattices** omits diagram-only groups and links to the diagram view.
+Use **Groups → Additional groups → Diagrams** to browse by diagram. The full catalog has 526 groups, including all 137 from Small Group Explorer. **Nonabelian only** leaves 80 original and 288 additional groups. The three collection counts reflect the current filters and view. **Cayley graphs** shows graph thumbnails. In Names, Lattices and Diagrams, **With Cayley graphs** selects 158 groups, including 21 additional groups. A diamond means **No full lattice**. Of the 158 groups with graphs, 140 also have a full lattice.
 
-- **By order** includes all 319 groups of order less than 64, up to isomorphism. **Show all GAP IDs** displays [order, number] in the chooser and group heading for all 525 groups with SmallGroups IDs. The default shows IDs for repeated names and dot extensions. Compare [36, 7] and [36, 9] for two different actions of C₄ on C₃². Use **Fit diagram** to see a wide drawing, or **Enlarge labels** and scroll for detail.
+- **By order** includes all 319 groups of order less than 64, up to isomorphism. All three thumbnail views include [order, number] for the 525 groups with SmallGroups IDs. In Names, **Show all GAP IDs** also adds them to the list and group heading. By default Names shows IDs for repeated names and dot extensions. Compare [36, 7] and [36, 9] for two different actions of C₄ on C₃². Use **Fit diagram** to see a wide drawing, or **Enlarge labels** and scroll for detail.
 - Compare the 501 subgroups of A₆ in 22 classes with the 1,058,074 subgroups of PSL₂(ℤ₁₇₃) in 20 classes.
 - Try **Derived length = 5** for AGL₂(ℤ₃), or **Nilpotency class = 7** for Q₂₅₆.
 - 123 additional groups have individual lattices. The others open directly as diagrams. D₁₇ through D₃₂, SD₃₂, SA₃₂, Dic₂₂, Dic₂₄ and Dic₂₆ also have Cayley graphs. Other additional groups use subgroup IDs to distinguish choices.
