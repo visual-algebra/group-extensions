@@ -5,6 +5,8 @@ const totals={groups:0,subgroups:0,normals:0,composition:0,chief:0};
 for(const {key} of Series.entries){
   const M=Series.model(key);
   const {G,one,A,le,normal,normals,subs,chains,solvable,nilpotent,moves,upper,lower,derived,comm}=M;
+  assert.equal(Series.catalog.get(key).solvable,solvable,key);
+  assert.equal(Series.catalog.get(key).nilpotent,nilpotent,key);
   const label=(...args)=>key+' '+args.map(x=>x.id||x).join(' ');
   assert.equal(upper(one),A.center,key);
   assert.equal(derived(G),lower(G),key);

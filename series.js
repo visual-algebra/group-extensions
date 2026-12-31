@@ -6,8 +6,16 @@ const Series=(()=>{
     ...[3,4,5,6].map(n=>({key:'D'+n,type:'D_'+n,size:2*n,family:'Dihedral groups'})),
     {key:'Q8',type:'Q_8',size:8,family:'Dicyclic groups'},
     {key:'Dic6',type:'Dic_6',size:12,family:'Dicyclic groups'},
-    ...Catalogue.entries
+    ...Catalogue.entries.map(e=>({...e}))
   ].sort((a,b)=>a.size-b.size);
+  // Precomputed from the derived and central series to avoid building every lattice on load.
+  // test/series.cjs checks both flags against every model.
+  const nonsolvable=new Set(["A5","S5","A5xC2","2I"]);
+  const nonnilpotent=new Set(["D3","D5","D6","Dic6","A4","D7","D9","D3xC3","C3rtD3","D10","Dic10","AGL15","C7rtC3","D11","D12","C3rtC8","C3rtD4","Dic6xC2","D3xC4","D3xV4","Dic12","S4","A4xC2","SL23","D13","D14","Dic14","D15","D3xC5","D5xC3","A4xC3","V4rtC9","C5rtC8","C7rtC6","S4xC2","C3rtC16","GL23","C3rtDQ8","2O","AGL18","A5","C7rtC9","Q8rtC9","C5rtC16","C3rtC32","V4rtC27","S5","A5xC2","2I","Q8rtC27"]);
+  for(const e of entries){
+    e.solvable=!nonsolvable.has(e.key);
+    e.nilpotent=!nonnilpotent.has(e.key);
+  }
   const catalog=new Map(entries.map(e=>[e.key,e]));
   const cache=new Map();
   function group(key){

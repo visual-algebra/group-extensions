@@ -32,9 +32,15 @@ fs.mkdirSync(out,{recursive:true});
       url=pathToFileURL(path.resolve(file)).href;
       await goto('');
       assert.equal(await count('#landing [data-group]'),137);
+      for(const [property,total] of Object.entries({solvable:133,nilpotent:87,nonnilpotent:50,nonsolvable:4})){
+        await loc('#directory select.group-filter').selectOption(property);
+        assert.equal(await count('#directory [data-group]'),total);
+      }
       await click('help');await click('close');await click('groups');await loc('#dialog [data-do=order]').click();
       await loc('#dialog input').fill('SL₂(ℤ₅)');assert.equal(await count('#dialog [data-group="2I"]'),1);
-      await loc('#dialog input').fill('24');assert.equal(await count('#dialog [data-group]'),15);
+      await loc('#dialog input').fill('24');
+      assert.equal(await count('#dialog [data-group]'),0);
+      await loc('#dialog select.group-filter').selectOption('all');assert.equal(await count('#dialog [data-group]'),15);
       await loc('#dialog [data-group=SL23]').click();
       await sub('h1');assert.equal(await count('#lattice .eligible'),3);
       assert.ok(await loc('#tower').isVisible());await sub('h6');
@@ -138,9 +144,15 @@ fs.mkdirSync(out,{recursive:true});
       assert.equal(await count('#lattice .standing[data-sub=h4]'),1);
       await click('tab-ladders');await loc('#normal-pick').waitFor();assert.equal(await count('g[data-from-sub]'),2*await count('#normal-pick option')-2);
       await sub('center');assert.equal(await count('g[data-from-sub]'),2);
-      await click('follow-upper');await click('arrow-upper');assert.equal(await count('g[data-from-sub]'),1);
+      await click('follow-upper');
+      await loc('.move-list summary').first().click();
+      const descriptions=await text('.ladders');
+      await click('arrow-upper');assert.equal(await text('.ladders'),descriptions);assert.equal(await count('g[data-from-sub]'),1);
       await click('arrow-lower');assert.equal(await count('.steps g'),0);
-      await click('reset');assert.equal(await count('.steps g'),14);await sub('center');
+      assert.equal(await text('.ladders'),descriptions);
+      await click('reset');assert.match(await text('#sequences'),/Choose any normal subgroup/);
+      assert.equal(await count('.ladders section'),2);
+      assert.equal(await count('.steps g'),14);await sub('center');
       await click('all');await click('tab-compare');await click('show-derived');await click('show-upper');
       await click('open-lower');assert.match(await text('#instruction'),/class 3/);
       // The outer Q8 arrows curve above their ascending covers and below
