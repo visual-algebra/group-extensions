@@ -40,7 +40,7 @@
   ];
   let side='right',sort='family',M,S,timer=null,pinned=null,notice='',hover=null,activeRow=-1;
   try{side=localStorage.getItem('group-extensions.side')==='left'?'left':'right'}catch{}
-  const prefs={diagram:false,subClasses:false,highlights:true,types:true,index:true,order:true,normals:false,fade:true,graph:false,seq:true,quotients:true,captions:true,cosets:false,symbols:false};
+  const prefs={diagram:false,subClasses:false,highlights:true,currentOnly:false,types:true,index:true,order:true,normals:false,fade:true,graph:false,seq:true,quotients:true,captions:true,cosets:false,symbols:false};
   const defaultDiagram=model=>model.subs.length>=35&&
     3*model.subs.filter(h=>h.rep===h.id).length<=2*model.subs.length;
   const nodeId=H=>prefs.diagram?H.rep:H.id;
@@ -69,7 +69,7 @@
     if(S.focus)q.focus=S.focus.id;
     if(S.layout)q.layout=S.layout;
     if(S.zoom!==1)q.zoom=S.zoom;
-    if(S.topic==='ladders')q.arrows=S.arrows;
+    if(S.topic==='ladders'||S.topic==='central')q.arrows=S.arrows;
     if(pinned&&pinned.topic===S.topic)q.kept=pathLabel(pinned.path);
     for(const [k,v] of Object.entries(prefs))q[k]=+v;
     q.rtl=+(side==='left');
@@ -100,7 +100,7 @@
       layout:layouts.includes(q.get('layout'))?q.get('layout'):layouts[0],
       n:q.has('n')?Math.max(0,Math.min(limit,parseInt(q.get('n'))||0)):limit,
       show:tracks.filter(k=>!q.has('show')||q.get('show').split('.').includes(k)),
-      focus:byId(q.get('focus')),arrows:['upper','lower'].includes(q.get('arrows'))?q.get('arrows'):'both'};
+      focus:byId(q.get('focus')),arrows:['upper','lower','both','none'].includes(q.get('arrows'))?q.get('arrows'):t==='central'?'none':'both'};
     if(!S.show.length)S.show=[...tracks];
     if(t==='ladders'&&!S.focus?.normal)S.focus=null;
     for(const k of Object.keys(prefs))if(q.has(k))prefs[k]=q.get(k)==='1';
@@ -190,13 +190,13 @@
   }
   function help(){
     dialog('How to use',`
-      <h3>Build a series</h3><p>Click a green option on the lattice, or its button below the diagram. Hover or focus to preview the next exact sequence. Use Undo to try another branch. Play follows one possible path. Each color marks an interval, including every cover inside it.</p>
+      <h3>Build a series</h3><p>Click a highlighted option on the lattice, or its button below the diagram. Hover or focus to preview the next exact sequence. Use Undo to try another branch. Play follows one possible path. Each color marks an interval, including every cover inside it.</p>
       <p><b>Composition.</b> Take a simple descent to a maximal proper normal subgroup of the current group. An intermediate subgroup may still exist. It need not be normal. Finish a chain and keep it to compare the factors of a second one.</p>
       <p><b>Chief.</b> Start at the bottom. Each step chooses a minimal nontrivial normal subgroup of the current quotient. From the top, keep only terms normal in the original group.</p>
       <p><b>Abelian.</b> Descend from ${m('H')} to any proper subgroup containing ${m('[H,H]')}. Maximal jumps give the derived series.</p>
       <p><b>Central.</b> Ascend from ${m('N')} to ${m('H')} when ${m('H/N ≤ Z(G/N)')}. From ${m('H')} descend to ${m('N')} when ${m('[G,H] ≤ N')}. Both terms are normal in ${m('G')}.</p>
-      <p>In the subgroup panel, <b>Diagram</b> groups conjugate subgroups into a single node. The left subscript counts the subgroups in the class. When several legal moves share a node, click it to choose a specific subgroup. Choose <b>Lattice</b> to see individual subgroups. Turn on <b>Conjugacy classes</b> to outline each class or <b>Normal subgroups</b> to mark the singleton classes in green.</p>
-      <p>In <b>Chutes &amp; ladders</b>, select a normal subgroup. Blue shading marks every central ascent and red shading marks every central descent. The arrows mark the largest upward jump and the largest downward jump. Expand the count of possible steps and hover over a subgroup to locate it. Select it to follow that step. Turn off <b>Highlight all central steps</b> to keep just the arrows.</p>
+      <p>In the subgroup panel, <b>Diagram</b> groups conjugate subgroups into a single node. The left subscript counts the subgroups in the class. When several legal moves share a node, click it to choose a specific subgroup. Choose <b>Lattice</b> to see individual subgroups. Turn on <b>Conjugacy classes</b> to outline each class or <b>Normal subgroups</b> to shade normal subgroups gray. A dashed border remains when an available step takes the color of its activity.</p>
+      <p>In <b>Central</b>, Reset restarts the series. Switch on Ascents or Descents to overlay maximal steps. Current only shows arrows from the current term. In <b>Chutes &amp; ladders</b>, Clear selection preserves the direction switches. Reset restores both directions. Select a normal subgroup. Blue shading marks every central ascent and red shading marks every central descent. The arrows mark the largest upward jump and the largest downward jump. Expand the count of possible steps and hover over a subgroup to locate it. Select it to follow that step. Turn off <b>Highlight all central steps</b> to keep just the arrows.</p>
       <h3>Read the sequences</h3><p>Each row ${m('1 → N ↪ E ↠ Q → 1')} says that ${m('E')} is an extension of ${m('Q')} by ${m('N')}. Beside the lattice, read down through the kernels. Each kernel becomes the middle group in the row below. When the chain reaches 1, the final row is trivial.</p>
       <p>When every term is normal in ${m('G')}, a second diagram below reads up through successive quotients. Each quotient becomes the middle group one row higher. Each highlighted interval above a circled kernel reproduces the preceding lattice. Select a row or a quotient lattice to match the two readings.</p>
       <p>In <b>Iterative extensions</b>, reset to the starting group and add a kernel at each step. Choose <b>Check kernel</b> to test whether it is central. The optional Cayley graph shows that kernel inside the newly constructed group. Switch on Cosets to see which vertices project to each element of the previous group. In <b>Compare series</b>, the labels ${m('Z_i')}, ${m('L_i')} and the primes on ${m('G')} follow Chapter 6 of <i>Visual Algebra</i>. A loop marks a stable term.</p>
@@ -231,6 +231,11 @@
     const focus=map?(hover||S.focus):build?chain[S.n]:current;
     return {kind,t,game,build,map,current,ascending,goal,choices,proposal,chain,symbols,validTower,rowList,rows,complete,blocked,focus};
   }
+  const arrowOn=k=>S.arrows==='both'||S.arrows===k;
+  function arrowSwitches(){
+    return '<div class="arrow-switches" role="group" aria-label="Maximal central arrows">'+
+      toggle('arrow-upper','↑ Ascents',arrowOn('upper'))+toggle('arrow-lower','↓ Descents',arrowOn('lower'))+'</div>';
+  }
   function controls(c){
     const {kind,t,game,build}=c;
     const choose=btn('groups',m(M.G.type)+icon('down',19),'group-select','aria-label="Choose a group"')+'<span class="badge">Order '+M.A.size+'</span>';
@@ -239,15 +244,16 @@
     if(t==='chief')options=switcher({'mode-chiefUp':'↑ Ascend','mode-chief':'↓ Descend'},'mode-'+kind);
     if(t==='central')options=switcher({'mode-up':'↑ Ascend','mode-down':'↓ Descend'},'mode-'+(up(kind)?'up':'down'));
     if(t==='central'||t==='abelian')options+=toggle('maximal','Maximal only',tracks.includes(kind));
-    if(t==='ladders')options=switcher({'arrow-both':'Both','arrow-upper':'↑ Ladders','arrow-lower':'↓ Chutes'},'arrow-'+S.arrows);
     if(build)options=switcher({'from-derived':'Abelian','from-upper':'Central ↑','from-lower':'Central ↓'},'from-'+S.from);
     const end=game?!c.choices.length:S.n===S.limit;
     const first=game?S.path.length===1:!S.n;
-    const playback=t==='ladders'?btn('all','All normal subgroups','outline',S.focus?'':'disabled'):
-      tool('reset','reset','Reset',first)+tool('undo','undo',game?'Undo':'Previous step',first)+
+    const clear=btn('all',icon('x',14)+'Clear selection','outline',S.focus?'':'disabled');
+    const restart=disabled=>btn('reset',icon('reset',15)+'Reset','outline',disabled?'disabled':'');
+    const playback=t==='ladders'?clear+restart(!S.focus&&S.arrows==='both'):
+      (t==='compare'&&S.focus?clear:'')+restart(first&&!S.focus)+tool('undo','undo',game?'Undo':'Previous step',first)+
       btn('play',icon(timer?'pause':'play',15)+(timer?'Pause':end?'Replay':'Play'),'outline',!game&&!S.limit||game&&end&&first?'disabled':'')+
       btn('next',icon('forward',15)+'Step','primary',end?'disabled':'');
-    $('controls').innerHTML='<div class="pair">'+choose+'</div><div class="maps">'+options+'</div><div class="actions">'+playback+'</div>';
+    $('controls').innerHTML='<div class="pair">'+choose+'</div>'+(options?'<div class="maps">'+options+'</div>':'')+'<div class="actions">'+playback+'</div>';
     $('bar').innerHTML='<div class="options">'+(c.map?'':toggle('seq','Exact sequences',prefs.seq))+
       toggle('graph','Cayley graph',prefs.graph)+btn('settings',icon('more')+'Display','quiet')+'</div>'+
       '<div class="actions" id="exports">'+btn('tex','View TeX','view-tikz')+tool('svg','download','Download SVG')+tool('copy','link','Copy link to this view')+
@@ -296,7 +302,7 @@
       count='Step '+S.n+' of '+S.limit;
     }else{
       title='Chutes & ladders';
-      body=S.focus?'Arrows show maximal steps. '+(prefs.highlights?'Shading shows every strict central step in the displayed directions. ':'')+'A loop means no strict step is possible.':
+      body=S.arrows==='none'?'Arrows are hidden. Turn on Ascents or Descents to show maximal central steps.':S.focus?'Arrows show maximal steps. '+(prefs.highlights?'Shading shows every strict central step in the displayed directions. ':'')+'A loop means no strict step is possible.':
         'Select a normal subgroup to see its central steps. Each arrow shows a maximal step. A loop marks a stable term.';
       count=plural(M.normals.length,'normal subgroup');
     }
@@ -304,9 +310,10 @@
   }
   function transitions(c){
     const arrows=[];
-    if(c.t==='ladders'){
-      for(const H of S.focus?[S.focus]:M.normals)for(const kind of ['upper','lower']){
-        if(S.arrows==='both'||S.arrows===kind)arrows.push({kind,from:H,to:M[kind](H)});
+    if(c.t==='ladders'||c.t==='central'){
+      const selected=c.t==='central'?(prefs.currentOnly?c.current:null):S.focus;
+      for(const H of selected?[selected]:M.normals)for(const kind of ['upper','lower']){
+        if(arrowOn(kind))arrows.push({kind,from:H,to:M[kind](H)});
       }
     }else if(c.t==='compare')for(const kind of S.show){
       const p=M.chains[kind];
@@ -322,7 +329,7 @@
     if(c.t==='ladders'&&S.focus&&prefs.highlights){
       for(const {kind} of arrows)for(const h of M.moves(kind==='upper'?'up':'down',S.focus))central.set(h,kind);
     }
-    const options={central,mode:S.kind,map:c.map,current:c.current,focus:c.map?S.focus:c.build?c.focus:null,ascending:c.ascending&&!c.complete,
+    const options={central,mode:c.t==='central'?'ladders':S.kind,map:c.map&&(c.t!=='ladders'||S.arrows!=='none'),current:c.current,focus:c.map?S.focus:c.build?c.focus:null,ascending:c.ascending&&!c.complete,
       choices:c.choices,preview:hover,path:c.build?c.chain.slice(0,S.n+1):S.path,steps,arrows,build:c.build,
       normals:prefs.normals,fade:prefs.fade&&!(c.complete&&c.ascending),settings:{...prefs,normal:prefs.normals,latticeLayout:S.layout,zoom:S.zoom>1}};
     return Draw.lattice(M,options);
@@ -463,7 +470,7 @@
           list+'</div>')+'</section>';
     };
     return '<div class="pane-head"><h3>'+(S.focus?'Selected subgroup':'Start at the bottom')+'</h3>'+btn('focus-'+H.id,m('N = '+name(H)+(H!==M.G&&H!==M.one?' ≅ '+H.type:'')),'outline')+'</div>'+
-      (S.focus?toggle('highlights','Highlight all central steps',prefs.highlights):'')+
+      (S.focus&&S.arrows!=='none'?toggle('highlights','Highlight all central steps',prefs.highlights):'')+
       '<div class="track-list ladders">'+
       (S.arrows==='lower'?'':row('upper',U,'↑ Maximal central ascent','Z/N = Z(G/N) ≅ '+M.type(U,H),upText))+
       (S.arrows==='upper'?'':row('lower',L,'↓ Maximal central descent','L = [G,N] ≅ '+L.type,downText))+'</div>';
@@ -514,12 +521,16 @@
     const position=[M.A.key,S.kind,anchor.id,S.zoom,prefs.graph,prefs.seq,prefs.diagram,S.layout].join('/');
     const panel=c.map||prefs.seq;
     stage.className=(panel?'with-side ':'')+(prefs.graph?'with-graph':'');
+    const moveLabel={composition:'Simple descent',chief:c.ascending?'Chief ascent':'Chief descent',abelian:'Abelian descent',central:c.ascending?'Central ascent':'Central descent'}[c.t];
+    $('paper').className='paper moves-'+c.t;
     stage.innerHTML='<div class="pane" id="lattice"><div class="pane-head">'+switcher({'view-lattice':'Lattice','view-diagram':'Diagram'},prefs.diagram?'view-diagram':'view-lattice')+'<div class="zoom">'+btn('types',prefs.types?'Show generators':'Show types','text-button')+
        tool('minus','minus','Zoom out',S.zoom===1)+tool('plus','plus','Zoom in',S.zoom>=12)+'</div></div>'+
        '<div class="sub-options">'+toggle('normals','Normal subgroups',prefs.normals)+
-       (prefs.diagram?'':toggle('subClasses','Conjugacy classes',prefs.subClasses))+'</div><div id="lat-place"></div>'+
-       '<div class="legend">'+(c.map?['upper','lower',...(c.t==='compare'?['derived']:[])].map(k=>'<span style="color:'+ink[k]+'">'+(k==='upper'?'↗ Ascent':k==='lower'?'↘ Descent':'↘ Derived')+'</span>').join(''):
-       c.build?(prefs.seq?'Select a row to match the two readings.':'Select a term to inspect the corresponding quotient.'):'<span class="current-key">Current</span>'+(c.choices.length?'<span class="choice-key">Available step</span>':''))+'</div></div>'+
+       (prefs.diagram?'':toggle('subClasses','Conjugacy classes',prefs.subClasses))+'</div>'+
+       '<div id="lat-place"></div>'+
+       '<div class="legend">'+(c.t==='ladders'?arrowSwitches():c.t==='compare'?tracks.filter(k=>S.show.includes(k)).map(k=>'<span style="color:'+ink[k]+'">'+(k==='upper'?'↗ Ascent':k==='lower'?'↘ Descent':'↘ Derived')+'</span>').join(''):
+       c.build?(prefs.seq?'Select a row to match the two readings.':'Select a term to inspect the corresponding quotient.'):'<span class="current-key">Current</span>'+(c.choices.length?'<span class="choice-key">'+moveLabel+'</span>':''))+'</div>'+
+       (c.t==='central'?'<div class="sub-options overlays">'+arrowSwitches()+(S.arrows!=='none'?toggle('currentOnly','Current only',prefs.currentOnly):'')+'</div>':'')+'</div>'+
        (panel?'<div class="pane" id="sequences"></div>':'')+(prefs.graph?'<div class="pane" id="graph"></div>':'');
     if(prefs.diagram&&M.subs.some(h=>!h.normal)){
       $('lattice').querySelector('.legend').insertAdjacentHTML('beforeend','<span>Left subscript = class size</span>');
@@ -586,7 +597,7 @@
         (S.custom?btn('return-series','Trace your series','outline'):btn('open-'+S.from,'Trace the series','outline'));
     }else if(t==='compare'){
       const H=S.focus;
-      read=H?'<div class="trail"><b>Selected</b>'+named(H)+'<span>'+tracks.flatMap(k=>M.chains[k].flatMap((h,i)=>h===H?[term(k,i)]:[])).join(' · ')+'</span>'+btn('all','Clear','text-button')+'</div>':
+      read=H?'<div class="trail"><b>Selected</b>'+named(H)+'<span>'+tracks.flatMap(k=>M.chains[k].flatMap((h,i)=>h===H?[term(k,i)]:[])).join(' · ')+'</span>'+'</div>':
         '<p>'+m(M.G.type)+(M.solvable?' is solvable':' is not solvable')+(M.nilpotent?' and nilpotent.':M.solvable?' but not nilpotent.':' and is not nilpotent.')+'</p>';
       if(M.nilpotent){
         const n=M.chains.upper.length-1;
@@ -624,7 +635,7 @@
       const K=c.current;
       let message;
       if(c.complete||c.blocked)message='Use Undo or Reset to try another path.';
-      else if(H===K)message='You are here. Choose a green subgroup for a strict step.';
+      else if(H===K)message='You are here. Choose a highlighted subgroup for a strict step.';
       else if(!(c.ascending?M.le(K,H):M.le(H,K)))message='The next term must lie '+(c.ascending?'above':'below')+' the current subgroup.';
       else if(c.t==='composition')message=M.normal(H,K)?'There is an intermediate proper normal subgroup. The quotient would not be simple.':'This subgroup is not normal in the current group.';
       else if(c.t==='chief')message=H.normal?'Another subgroup normal in G lies strictly between these terms.':'This subgroup is not normal in the original group.';
@@ -711,6 +722,7 @@
     catch{dialog('Copy link','<input class="copy" aria-label="Link to this view" readonly>');const el=$('dialog').querySelector('input');el.value=link;el.select()}
   }
   function switchMode(kind,extra={}){
+    if(S.topic==='central'&&topic(kind)==='central')extra.arrows=S.arrows;
     start(M.A.key,kind,new URLSearchParams(extra));
   }
   function action(act){
@@ -750,7 +762,10 @@
       S.show=S.show.includes(arg)?S.show.filter(k=>k!==arg):S.show.concat(arg);
     }
     if(key==='step')S.n=+arg;
-    if(key==='arrow')S.arrows=arg;
+    if(key==='arrow'){
+      const other=arg==='upper'?'lower':'upper';
+      S.arrows=arrowOn(arg)?(arrowOn(other)?other:'none'):(arrowOn(other)?'both':arg);
+    }
     if(key==='focus')S.focus=byId(arg);
     if(key==='follow')S.focus=M[arg](S.focus||M.one);
     if(key==='file')return;
@@ -779,7 +794,7 @@
       case 'undo':if(isGame()&&S.path.length>1)S.redo.push(S.path.pop());else if(!isGame())S.n=Math.max(0,S.n-1);break;
       case 'pin':{const {chain,t}=context();pinned={path:chain.slice(),factors:factors(chain),topic:t};reset();break}
       case 'unpin':pinned=null;break;
-      case 'reset':reset();break;
+      case 'reset':reset();if(S.topic==='ladders')S.arrows='both';break;
       case 'strip-plus':case 'strip-minus':{
         S.largeStrip=act==='strip-plus';
         quotientPanel(context());

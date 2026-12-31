@@ -130,17 +130,27 @@ fs.mkdirSync(out,{recursive:true});
       assert.match(await text('#tower h2'),/iteratively with central extensions/);
       await loc('#ascending [data-row="2"] .row-bg').click();
       assert.match(await text('#ascending .reading'),/is a central extension of/);
+      await click('reset');assert.equal(await count('#lattice .standing[data-sub=e]'),1);
+      await click('arrow-upper');assert.equal(await count('.steps g'),7);
+      await click('currentOnly');await click('arrow-lower');assert.equal(await count('.steps g'),2);
       await click('mode-down');await click('next');await click('undo');await click('next');
+      await click('arrow-upper');await click('arrow-lower');assert.equal(await count('.steps g'),0);
+      assert.equal(await count('#lattice .standing[data-sub=h4]'),1);
       await click('tab-ladders');await loc('#normal-pick').waitFor();assert.equal(await count('g[data-from-sub]'),2*await count('#normal-pick option')-2);
       await sub('center');assert.equal(await count('g[data-from-sub]'),2);
-      await click('follow-upper');await click('arrow-lower');assert.equal(await count('g[data-from-sub]'),1);
+      await click('follow-upper');await click('arrow-upper');assert.equal(await count('g[data-from-sub]'),1);
+      await click('arrow-lower');assert.equal(await count('.steps g'),0);
+      await click('reset');assert.equal(await count('.steps g'),14);await sub('center');
       await click('all');await click('tab-compare');await click('show-derived');await click('show-upper');
       await click('open-lower');assert.match(await text('#instruction'),/class 3/);
       // The outer Q8 arrows curve above their ascending covers and below
       // their descending covers, even when only one direction is visible.
       await goto('Q16/ladders');
+      assert.equal(await count('#controls .arrow-switches'),0);
+      assert.equal(await count('#lat-place + .legend .arrow-switches [role=switch]'),2);
       for(const which of ['both','upper','lower']){
-        await click('arrow-'+which);
+        if(which==='upper')await click('arrow-lower');
+        if(which==='lower'){await click('arrow-upper');await click('arrow-lower')}
         const bends=await page.evaluate(()=>Array.from(document.querySelectorAll('#lattice .steps g'),g=>{
           const {fromSub:from,kind}=g.dataset;
           if(!['h2','h3'].includes(from))return true;
@@ -150,7 +160,7 @@ fs.mkdirSync(out,{recursive:true});
         }));
         assert.ok(bends.length>0&&bends.every(Boolean),which);
       }
-      await click('arrow-both');await sub('h4');
+      await click('arrow-upper');await sub('h4');
       assert.equal(await count('#lattice .subnode.central-upper'),4);
       assert.equal(await count('#lattice .subnode.central-lower'),1);
       assert.equal(await count('#lattice .cover.central-upper'),6);
@@ -174,7 +184,7 @@ fs.mkdirSync(out,{recursive:true});
       assert.equal(await count('#lattice .subnode.central-upper'),4);
       await click('highlights');assert.equal(await count('#lattice .subnode.central-upper'),0);
       assert.equal(await count('#lattice .steps g'),2);
-      await click('highlights');await click('arrow-lower');
+      await click('highlights');await click('arrow-upper');
       assert.equal(await count('#lattice .subnode.central-upper'),0);
       assert.equal(await count('#lattice .subnode.central-lower'),1);
       await click('view-lattice');await click('subClasses');await click('normals');
@@ -214,6 +224,31 @@ fs.mkdirSync(out,{recursive:true});
       }));
       for(const mode of ['ladders','compare']){
         await goto('C8dotC4/'+mode+'?normals=1&subClasses=1');
+        if(mode==='ladders'){
+          const result=await page.evaluate(()=>{
+            const paths=[...document.querySelectorAll('#lattice .steps g')];
+            const poly=g=>{
+              const p=g.querySelector('path'),len=p.getTotalLength();
+              return Array.from({length:41},(_,i)=>p.getPointAtLength(len*i/40));
+            };
+            const bend=(id,kind)=>{
+              const pts=poly(paths.find(g=>g.dataset.fromSub===id&&g.dataset.kind===kind));
+              return pts[20].x-(pts[0].x+pts[40].x)/2;
+            };
+            const incoming=paths.filter(g=>g.dataset.toSub==='G'&&g.dataset.fromSub!=='G').map(poly);
+            const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+            let crossings=0;
+            for(const [k,P] of incoming.entries())for(const Q of incoming.slice(k+1))
+              for(let i=1;i<P.length;i++)for(let j=1;j<Q.length;j++){
+                const a=P[i-1],b=P[i],c=Q[j-1],d=Q[j];
+                if(cross(a,b,c)*cross(a,b,d)<0&&cross(c,d,a)*cross(c,d,b)<0)crossings++;
+              }
+            return {crossings,red:[bend('h14','lower'),bend('rot','lower')],
+              blue:[bend('center','upper'),bend('h3','upper')],jump:bend('h14','upper')};
+          });
+          assert.equal(result.crossings,0);
+          assert.ok(result.red.every(x=>x>0)&&result.blue.every(x=>x<0)&&Math.abs(result.jump)<60,JSON.stringify(result));
+        }
         for(const id of mode==='compare'?['h10']:['h10','h14']){
           const left=await loc('#lattice [data-kind=upper][data-from-sub='+id+'] path').evaluate(p=>
             p.getPointAtLength(p.getTotalLength()/2).x < document.querySelector('#lattice [data-sub=G]').transform.baseVal.getItem(0).matrix.e);

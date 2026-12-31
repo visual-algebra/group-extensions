@@ -18,42 +18,91 @@ const Draw=(()=>{
     return el;
   }
   const num=v=>Math.round(v*100)/100;
-  // Sample candidate curves in lattice coordinates. Reserve space along each
-  // selected curve so later arrows and loops can avoid sharing its track.
-  function routes(nodes,w,box){
-    const occupied=new Set(),unit=w*3,grid=(x,y)=>Math.round(x/unit)*1000003+Math.round(y/unit);
-    const obstacles=[...nodes.values()].map(o=>({...o,node:o,ix:1/(o.rx+2*w),iy:1/(o.ry+2*w)}));
-    return (a,b,choices)=>{
-      let best,cost=Infinity;
+  // Compare complete curves, including the final approach to a shared node.
+  // Mere proximity at a crossing is less serious than superposed arrowheads.
+  function conflict(p,q,w){
+    if(p.right+6*w<q.left||q.right+6*w<p.left||p.bottom+6*w<q.top||q.bottom+6*w<p.top)return 0;
+    const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+    const shared=p.a===q.a||p.a===q.b||p.b===q.a||p.b===q.b;
+    let score=0;
+    if(shared){
+      for(const [a,u] of [[p.a,p.start],[p.b,p.end]])for(const [b,v] of [[q.a,q.start],[q.b,q.end]]){
+        if(a!==b)continue;
+        const d=Math.hypot(u[0]-v[0],u[1]-v[1])/w;
+        const gap=u===p.end&&v===q.end?5:3;
+        score+=Math.max(0,gap-d)**2*3;
+      }
+    }
+    const A=p.path,B=q.path;
+    for(let i=1;i<A.length;i++){
+      const a=A[i-1],b=A[i];
+      let near=Infinity;
+      for(let j=1;j<B.length;j++){
+        const c=B[j-1],d=B[j];
+        if(Math.max(a[0],b[0])+3*w<Math.min(c[0],d[0])||Math.max(c[0],d[0])+3*w<Math.min(a[0],b[0])||
+           Math.max(a[1],b[1])+3*w<Math.min(c[1],d[1])||Math.max(c[1],d[1])+3*w<Math.min(a[1],b[1]))continue;
+        if(cross(a,b,c)*cross(a,b,d)<0&&cross(c,d,a)*cross(c,d,b)<0){
+          const nearTip=i>=A.length-2||j>=B.length-2;
+          return score+(shared?500:nearTip?110:36);
+        }
+        const x=d[0]-c[0],y=d[1]-c[1],t=Math.max(0,Math.min(1,((b[0]-c[0])*x+(b[1]-c[1])*y)/(x*x+y*y||1)));
+        near=Math.min(near,(b[0]-c[0]-x*t)**2+(b[1]-c[1]-y*t)**2);
+      }
+      if(near<9*w*w)score+=3*(1-near/(9*w*w));
+    }
+    return score;
+  }
+  function routes(nodes,w,box,count){
+    const jobs=[],dense=count>80;
+    const obstacles=[...nodes.values()];
+    function register(a,b,choices,paint){
       const margin=Math.max(...choices.map(q=>q.reach));
-      const near=obstacles.filter(o=>o.node!==a&&o.node!==b&&
+      const near=obstacles.filter(o=>o!==a&&o!==b&&
         Math.abs(o.x-(a.x+b.x)/2)<Math.abs(a.x-b.x)/2+margin+o.rx+3*w&&
         Math.abs(o.y-(a.y+b.y)/2)<Math.abs(a.y-b.y)/2+margin+o.ry+3*w);
-      const steps=Math.min(75,Math.max(12,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/(2*w))));
+      const steps=dense?10:Math.min(36,Math.max(12,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/(6*w))));
       for(const q of choices){
-        let score=q.bias;
-        if(score>=cost)continue;
-        const points=[];
+        q.a=a;q.b=b;q.path=[];q.left=q.top=Infinity;q.right=q.bottom=-Infinity;
         for(let i=0;i<=steps;i++){
           const t=i/steps,u=1-t;
           const coord=j=>q.p?u**3*q.start[j]+3*u*u*t*q.p[j]+3*u*t*t*q.c[j]+t**3*q.end[j]:
             u*u*q.start[j]+2*u*t*q.c[j]+t*t*q.end[j];
-          const x=coord(0),y=coord(1),cell=grid(x,y);
-          points.push(cell);
-          if(x<box.x+w||y<box.y+w||x>box.x+box.width-w||y>box.y+box.height-w)score+=100;
+          const x=coord(0),y=coord(1);
+          q.path.push([x,y]);
+          q.left=Math.min(q.left,x);q.right=Math.max(q.right,x);
+          q.top=Math.min(q.top,y);q.bottom=Math.max(q.bottom,y);
+          if(x<box.x+w||y<box.y+w||x>box.x+box.width-w||y>box.y+box.height-w)q.bias+=300;
           for(const o of near){
-            const d=((x-o.x)*o.ix)**2+((y-o.y)*o.iy)**2;
-            if(d<1)score+=20+40*(1-d);
+            const d=((x-o.x)/(o.rx+2*w))**2+((y-o.y)/(o.ry+2*w))**2;
+            if(d<1)q.bias+=60+180*(1-d);
           }
-          if(occupied.has(cell))score+=i===steps?15:2;
-          if(score>=cost)break;
         }
-        if(score<cost){cost=score;best={...q,points}}
-        if(!cost)break;
       }
-      for(const cell of best.points)occupied.add(cell);
-      return best;
+      choices.sort((p,q)=>p.bias-q.bias);
+      jobs.push({choices:dense?choices.slice(0,3):choices,selected:choices[0],paint});
+    }
+    register.finish=()=>{
+      // Revisit earlier decisions after neighboring arrows have been placed.
+      for(let pass=0;pass<(dense?1:5);pass++){
+        let changed=false;
+        for(const job of jobs){
+          let best=Infinity,win=job.selected;
+          for(const p of job.choices){
+            let score=p.bias;
+            if(score>=best)break;
+            for(const other of jobs){
+              if(other!==job)score+=conflict(p,other.selected,w);
+              if(score>=best)break;
+            }
+            if(score<best){win=p;best=score}
+          }
+          if(job.selected!==win){job.selected=win;changed=true}
+        }
+        if(!changed)break;
+      }
+      for(const job of jobs)job.paint(job.selected);
     };
+    return register;
   }
   function arrow(layer,a,b,color,w,kind,shift,route){
     const choices=[];
@@ -71,7 +120,7 @@ const Draw=(()=>{
       const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
       const bend=shift||Math.min(.19*len,w*16);
       const max=Math.min(.62*len,100*w);
-      for(const factor of [1,-1,1.6,-1.6,2.5,-2.5,4,-4,6,-6,.5,-.5]){
+      for(const factor of [1,-1,1.25,-1.25,1.6,-1.6,2.2,-2.2,3,-3,4,-4,6,-6,.65,-.65]){
         const d=Math.sign(factor*bend)*Math.min(max,Math.abs(factor*bend));
         const c=[(a.x+b.x)/2-dy*d/len,(a.y+b.y)/2+dx*d/len];
         const trim=p=>{
@@ -79,16 +128,17 @@ const Draw=(()=>{
           const f=Math.min(.89,1/Math.hypot(x/(p.rx+w),y/(p.ry+w)));
           return [num(p.x+f*x),num(p.y+f*y)];
         };
-        choices.push({start:trim(a),end:trim(b),c,reach:Math.abs(d),bias:(factor<0?(dx===0?42:5):0)+(Math.abs(factor)<1?7:Math.abs(factor)-1)});
+        choices.push({start:trim(a),end:trim(b),c,reach:Math.abs(d),bias:(factor<0?10:0)+(Math.abs(factor)<1?5:0)+Math.abs(d)/w*.29});
       }
     }
-    const {start,end,p,c}=route(a,b,choices);
-    const pen='M'+start+(p?' C'+p+' ':' Q')+c.map(num)+' '+end;
-    const theta=Math.atan2(end[1]-c[1],end[0]-c[0]);
-    const side=s=>[num(end[0]-w*4.15*Math.cos(theta+s*.42)),num(end[1]-w*4.15*Math.sin(theta+s*.42))];
-    const g=shape(layer,'g',{'data-from-sub':a.id,'data-to-sub':b.id,'data-kind':kind,fill:'none',stroke:color,'stroke-width':w,'stroke-linecap':'round','stroke-linejoin':'round'});
-    shape(g,'path',{d:pen});
-    shape(g,'polyline',{points:[side(-1),end,side(1)].join(' ')});
+    route(a,b,choices,({start,end,p,c})=>{
+      const pen='M'+start+(p?' C'+p+' ':' Q')+c.map(num)+' '+end;
+      const theta=Math.atan2(end[1]-c[1],end[0]-c[0]);
+      const side=s=>[num(end[0]-w*4.15*Math.cos(theta+s*.42)),num(end[1]-w*4.15*Math.sin(theta+s*.42))];
+      const g=shape(layer,'g',{'data-from-sub':a.id,'data-to-sub':b.id,'data-kind':kind,fill:'none',stroke:color,'stroke-width':w,'stroke-linecap':'round','stroke-linejoin':'round'});
+      shape(g,'path',{d:pen});
+      shape(g,'polyline',{points:[side(-1),end,side(1)].join(' ')});
+    });
   }
   function lattice(M,o){
     const {A,D,le}=M,options={...M.settings,...o.settings};
@@ -185,7 +235,7 @@ const Draw=(()=>{
       root.insertBefore(layer,root.querySelector('[data-sub]'));
       const pad=unit*30;
       svg.setAttribute('viewBox',[box.x-pad,box.y-pad,box.width+2*pad,box.height+2*pad].join(' '));
-      const route=routes(nodes,w,svg.viewBox.baseVal);
+      const route=routes(nodes,w,svg.viewBox.baseVal,arrows.length);
       // Reserve short connections first, then route jumps and finally loops.
       const rank=r=>r.from===r.to?Infinity:Math.abs(nodes.get(r.from).y-nodes.get(r.to).y);
       for(const {from,to,kind} of [...arrows].sort((a,b)=>rank(a)-rank(b))){
@@ -200,10 +250,15 @@ const Draw=(()=>{
         const a=nodes.get(from),b=nodes.get(to);
         // Jumping a node on the same column requires a wider outside arc.
         if(a!==b&&a.x===b.x&&[...nodes.values()].some(n=>n.x===a.x&&(n.y-a.y)*(n.y-b.y)<0)){
-          shift=-w*34;
+          shift=-w*21;
+        }else if(a!==b&&a.x===b.x&&o.mode==='ladders'){
+          // Favor the open side of a fan for the short vertical approach.
+          const balance=arrows.reduce((v,r)=>r.to===to&&r.kind===kind?v+Math.sign(nodes.get(r.from).x-b.x):v,0);
+          if(balance)shift=-Math.sign(balance)*Math.sign(a.y-b.y)*Math.min(.19*Math.abs(a.y-b.y),w*16);
         }
         arrow(layer,a,b,ink[kind],w*(o.mode==='compare'?1.35:1),kind,shift,route);
       }
+      route.finish();
     }
     return svg;
   }
