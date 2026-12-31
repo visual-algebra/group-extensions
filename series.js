@@ -1,0 +1,235 @@
+// Strict moves on actual subgroups. Equalities at a stable term are drawn as loops.
+const Series=(()=>{
+  const sg=typeof module==='undefined'?SmallGroups:require('./layouts');
+  const {Catalogue,Algebra,Diagrams,groupGeometry}=sg;
+  const entries=[
+    ...[3,4,5,6].map(n=>({key:'D'+n,type:'D_'+n,size:2*n,family:'Dihedral groups'})),
+    {key:'Q8',type:'Q_8',size:8,family:'Dicyclic groups'},
+    {key:'Dic6',type:'Dic_6',size:12,family:'Dicyclic groups'},
+    ...Catalogue.entries
+  ].sort((a,b)=>a.size-b.size);
+  const catalog=new Map(entries.map(e=>[e.key,e]));
+  const cache=new Map();
+  function group(key){
+    if(!catalog.has(key))throw Error('Unknown group');
+    if(!cache.has(key))cache.set(key,key==='Q8'?Algebra.dicyclic(4):key==='Dic6'?Algebra.dicyclic(6):
+      /^D[3-6]$/.test(key)?Algebra.dihedral(+key.slice(1)):Catalogue.create(key));
+    return cache.get(key);
+  }
+
+  // Coset representatives and element orders in H/K, even when K is only normal in H.
+  function section(A,H,K){
+    const reps=[],of=[];
+    for(const x of H.members)if(of[x]===undefined){
+      for(const y of K.members)of[A.mul(x,y)]=reps.length;
+      reps.push(x);
+    }
+    const mul=(i,j)=>of[A.mul(reps[i],reps[j])];
+    const orders=reps.map((_,i)=>{
+      let n=1;
+      for(let a=i;a!==0;a=mul(a,i))n++;
+      return n;
+    });
+    const center=orders.filter((_,i)=>orders.every((_,j)=>mul(i,j)===mul(j,i))).length;
+    const hist={};
+    for(const o of orders)hist[o]=(hist[o]||0)+1;
+    return {reps,mul,orders,center,signature:center+'|'+Object.entries(hist).map(e=>e.join(':')).join(',')};
+  }
+  // Each p-primary component is recovered from the sizes of its p^i-torsion groups.
+  function abelianType(orders){
+    let n=orders.length;
+    const factors=[];
+    for(let p=2;p<=n;p++){
+      if(n%p)continue;
+      let k=1,previous=1;
+      while(n%p===0){n/=p;k*=p}
+      for(let q=p;q<=k;q*=p){
+        const count=orders.filter(o=>q%o===0).length;
+        for(let r=count/previous,i=0;r>1;r/=p,i++)factors[i]=(factors[i]||1)*p;
+        previous=count;
+      }
+    }
+    if(!factors.length)return 'C_1';
+    if(factors.join()==='2,2')return 'V_4';
+    return [...new Set(factors)].map(f=>{
+      const count=factors.filter(v=>v===f).length;
+      return 'C_'+f+(count>1?'^'+count:'');
+    }).join(' × ');
+  }
+  // A quotient has no preferred set of coordinates. Find a genuine isomorphism
+  // from the catalog copy, so that the shaded kernel is the image of H/K.
+  function coordinates(B,q){
+    if(B.size!==q.reps.length)return;
+    function visit(images){
+      if(images.length<B.gens.length){
+        const order=B.order(B.gens[images.length]);
+        for(let i=0;i<B.size;i++)if(q.orders[i]===order&&!images.includes(i)){
+          const found=visit([...images,i]);
+          if(found)return found;
+        }
+        return;
+      }
+      const f=[0],queue=[0],seen=new Set([0]);
+      for(const x of queue)for(let i=0;i<B.gens.length;i++){
+        const y=B.mul(x,B.gens[i]),z=q.mul(f[x],images[i]);
+        if(f[y]!==undefined){if(f[y]!==z)return}
+        else{
+          if(seen.has(z))return;
+          seen.add(z);queue.push(y);f[y]=z;
+        }
+      }
+      if(seen.size===B.size)return f;
+    }
+    return visit([]);
+  }
+  function model(key,side='right'){
+    const A=group(key).withAction(side),D=Diagrams.forGroup(A),subs=A.subgroups,G=A.byId.G,one=A.find([0]);
+    const normals=subs.filter(H=>H.normal),{mul,inverse}=A;
+    const le=(K,H)=>K===H||(K.members.length<H.members.length&&A.contains(H.members,K.members));
+    const normal=(K,H)=>le(K,H)&&le(H,A.byId[K.normalizer]);
+    const memo=new Map();
+    function stored(k,fn){
+      if(!memo.has(k))memo.set(k,fn());
+      return memo.get(k);
+    }
+    const comm=(x,y)=>mul(mul(x,y),inverse(mul(y,x)));
+    const bracket=(H,K)=>stored('b:'+H.id+':'+K.id,()=>{
+      const out=new Set();
+      for(const x of H.members)for(const y of K.members)out.add(comm(x,y));
+      return A.generated([...out]);
+    });
+    const derived=H=>bracket(H,H);
+    const lower=N=>bracket(G,N);
+    const upper=N=>stored('u:'+N.id,()=>{
+      if(!N.normal)throw Error('The center of G/N needs a normal subgroup');
+      const set=new Set(N.members);
+      return A.find(A.elements.filter(x=>A.gens.every(g=>set.has(comm(g,x)))));
+    });
+    const step={derived,lower,upper};
+    function chain(kind){
+      const path=[kind==='upper'?one:G];
+      while(true){
+        const H=path.at(-1),K=step[kind](H);
+        if(K===H)return path;
+        path.push(K);
+      }
+    }
+    const chains={derived:chain('derived'),lower:chain('lower'),upper:chain('upper')};
+    const solvable=chains.derived.at(-1)===one,nilpotent=chains.lower.at(-1)===one;
+    const moves=(kind,H)=>stored(kind+':'+H.id,()=>{
+      if(step[kind]){
+        const next=step[kind](H);
+        return next===H?[]:[next];
+      }
+      if(kind==='abelian')return subs.filter(K=>K!==H&&le(K,H)&&le(derived(H),K));
+      if(kind==='down')return normals.filter(K=>K!==H&&le(K,H)&&le(lower(H),K));
+      if(kind==='up')return normals.filter(K=>K!==H&&le(H,K)&&le(K,upper(H)));
+      if(kind==='chiefUp'){
+        const choices=normals.filter(K=>K!==H&&le(H,K));
+        return choices.filter(K=>!choices.some(J=>K!==J&&le(J,K)));
+      }
+      const choices=kind==='chief'?normals.filter(K=>K!==H&&le(K,H)):subs.filter(K=>K!==H&&normal(K,H));
+      return choices.filter(K=>!choices.some(J=>K!==J&&le(K,J)));
+    });
+    const count=(kind,H)=>stored('count:'+kind+':'+H.id,()=>{
+      const options=moves(kind,H);
+      return options.length?options.reduce((n,K)=>n+count(kind,K),0):1;
+    });
+    const type=(H,K)=>stored('q:'+H.id+':'+K.id,()=>{
+      if(!normal(K,H))throw Error('Undefined quotient '+H.id+'/'+K.id);
+      if(K===one)return H.type;
+      if(K===H)return 'C_1';
+      const q=section(A,H,K);
+      if(q.center===q.orders.length)return abelianType(q.orders);
+      const match=H===G && catalog.get(nonabelian[key]?.[K.id]);
+      return match?match.type:'('+H.type+')/('+K.type+')';
+    });
+    function extension(H,K){
+      if(!H.normal||!K.normal||!le(K,H))throw Error('Expected normal terms K ≤ H');
+      if(K===one)return {built:api,kernel:H,project:J=>J};
+      const {built,map}=stored('model:'+K.id,()=>{
+        const entry=entries.find(e=>e.type===type(G,K));
+        const built=model(entry.key,side);
+        const q=section(A,G,K),f=coordinates(built.A,q);
+        if(!f)throw Error('No isomorphism for '+key+'/'+K.id);
+        return {built,map:f.map(i=>q.reps[i])};
+      });
+      // Use the same identification for every subgroup in the interval [K,G].
+      const project=J=>stored('image:'+K.id+':'+J.id,()=>{
+        if(!le(K,J))throw Error('Subgroup must contain the kernel');
+        return built.A.find(built.A.elements.filter(x=>J.members.includes(map[x])));
+      });
+      return {built,kernel:project(H),project};
+    }
+    const settings={mode:'elements',layout:'auto',notation:A.defaultNotation,headSize:'Medium',atTip:true,
+      gens:key==='DQ16'?A.alternate:A.graphGens||A.gens,latticeLayout:groupGeometry.latticeLayouts(key)[0],
+      types:true,index:true,order:true,zoom:false,element:null,classMember:null};
+    const api={A,D,G,one,subs,normals,settings,le,normal,comm,derived,lower,upper,chains,solvable,nilpotent,moves,count,type,extension};
+    return api;
+  }
+  // Names of proper nonabelian sections used in this catalog. The tests verify
+  // these identifications by constructing isomorphisms, not just comparing orders.
+  const nonabelian={
+    "D6":{"center": "D3"},
+    "Dic6":{"center": "D3"},
+    "D8":{"center": "D4"},
+    "SD8":{"center": "D4"},
+    "Q16":{"center": "D4"},
+    "C4rtC4":{"h12": "D4", "h13": "Q8"},
+    "D4xC2":{"h28": "D4", "h29": "D4"},
+    "Q8xC2":{"h16": "Q8", "h17": "Q8"},
+    "V4rtC4":{"h18": "D4", "h21": "D4"},
+    "D9":{"h5": "D3"},
+    "D3xC3":{"center": "D3"},
+    "C3rtD3":{"rot": "D3", "h15": "D3", "h16": "D3", "h17": "D3"},
+    "D10":{"center": "D5"},
+    "Dic10":{"center": "D5"},
+    "D12":{"h12": "D3", "h19": "D4", "center": "D6"},
+    "C3rtC8":{"center": "D3", "h8": "Dic6"},
+    "C3rtD4":{"h15": "D3", "rot": "D4", "center": "D6"},
+    "Dic6xC2":{"center": "D3", "h18": "D6", "h19": "Dic6", "h20": "Dic6"},
+    "D4xC3":{"h13": "D4"},
+    "Q8xC3":{"h9": "Q8"},
+    "D3xC4":{"center": "D3", "h21": "D6"},
+    "D3xV4":{"center": "D3", "h41": "D6", "h45": "D6", "h49": "D6"},
+    "Dic12":{"h8": "D3", "h15": "Q8", "center": "D6"},
+    "S4":{"h12": "D3"},
+    "A4xC2":{"center": "A4"},
+    "SL23":{"center": "A4"},
+    "D14":{"center": "D7"},
+    "Dic14":{"center": "D7"},
+    "D15":{"h10": "D3", "h11": "D5"},
+    "D3xC5":{"center": "D3"},
+    "D5xC3":{"center": "D5"},
+    "W4":{"center": "D4", "h23": "D4", "h28": "V4rtC4"},
+    "WV":{"h46": "D4", "h54": "D4", "h62": "D4", "h71": "D4", "h75": "D4", "h80": "D4", "h90": "D4xC2", "h95": "D4xC2", "h100": "D4xC2"},
+    "C8rt5C4":{"h19": "SA8", "h20": "SA8"},
+    "D16":{"h9": "D4", "center": "D8"},
+    "SD16":{"h9": "D4", "center": "D8"},
+    "DQ16":{"center": "D4", "h33": "D4", "h34": "D4xC2"},
+    "C8dotC4":{"center": "D4", "h13": "Q8", "h14": "C4rtC4"},
+    "Q32":{"h9": "D4", "center": "D8"},
+    "A4xC3":{"center": "A4"},
+    "V4rtC9":{"center": "A4"},
+    "C5rtC8":{"center": "AGL15"},
+    "S4xC2":{"h27": "D3", "h49": "D6", "center": "S4"},
+    "C3rtC16":{"center": "D3", "h8": "Dic6", "h10": "C3rtC8"},
+    "GL23":{"h13": "D3", "center": "S4"},
+    "C3rtDQ8":{"h18": "D3", "h44": "D6", "h45": "D6", "h46": "D6", "h59": "DQ8", "center": "D3xV4"},
+    "2O":{"h13": "D3", "center": "S4"},
+    "C7rtC9":{"center": "C7rtC3"},
+    "C16rt5C4":{"h23": "SA8", "h24": "SA8", "h25": "C8rt5C4"},
+    "C16rt9C4":{"h26": "SA16", "h27": "SA16"},
+    "Q64":{"h9": "D4", "h18": "D8", "center": "D16"},
+    "Q8rtC9":{"center": "A4", "h18": "SL23", "h19": "V4rtC9"},
+    "C5rtC16":{"center": "AGL15", "h16": "C5rtC8"},
+    "C9rt4C9":{"h19": "C9rtC3", "h20": "C9rtC3", "h21": "C9rtC3"},
+    "C3rtC32":{"center": "D3", "h8": "Dic6", "h10": "C3rtC8", "h12": "C3rtC16"},
+    "V4rtC27":{"center": "A4", "h15": "V4rtC9"},
+    "A5xC2":{"center": "A5"},
+    "2I":{"center": "A5"},
+    "Q8rtC27":{"center": "A4", "h18": "SL23", "h20": "V4rtC9", "h24": "Q8rtC9", "h25": "V4rtC27"}
+  };
+  return {entries,catalog,group,model,section,abelianType,Diagrams,groupGeometry,nonabelian};
+})();
+if(typeof module!=='undefined')module.exports=Series;

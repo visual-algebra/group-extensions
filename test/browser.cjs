@@ -1,0 +1,269 @@
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {pathToFileURL}=require('url');
+const path=require('path'),fs=require('fs');
+const out=process.env.TEST_ARTIFACTS||path.resolve('test/artifacts');
+fs.mkdirSync(out,{recursive:true});
+(async()=>{
+  const browser=await chromium.launch({channel:'chrome',headless:true});
+  try{
+    const page=await browser.newPage({viewport:{width:1350,height:820},reducedMotion:'reduce'});
+    const errors=[];
+    page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
+    page.on('console',e=>{if(e.type()==='error'){errors.push(e.text().slice(0,200));console.log(errors.at(-1))}});
+    page.setDefaultTimeout(4400);
+    const loc=s=>page.locator(s);
+    const click=async act=>loc('[data-do="'+act+'"]:visible').first().click();
+    const count=s=>loc(s).count();
+    const text=s=>loc(s).innerText();
+    const sub=async id=>loc('#lattice [data-sub="'+id+'"]').click();
+    const img=async name=>page.screenshot({path:path.join(out,name+'.png')});
+    const goto=async hash=>{await page.goto(url+(hash?'#'+hash:''));if(hash)await page.waitForFunction(h=>location.hash.startsWith('#'+h.split('?')[0]+'?')&&location.hash.includes('types='),hash);
+      await page.evaluate(()=>document.fonts.ready)};
+    async function save(button){
+      const [file]=await Promise.all([page.waitForEvent('download',{timeout:60000}),button.click()]);
+      const dest=path.join(out,file.suggestedFilename());
+      await file.saveAs(dest);
+      console.log(file.suggestedFilename(),fs.statSync(dest).size);
+      return dest;
+    }
+    let url;
+    for(const file of ['index.html','dist/Group extensions & series.html']){
+      url=pathToFileURL(path.resolve(file)).href;
+      await goto('');
+      assert.equal(await count('#landing [data-group]'),137);
+      await click('help');await click('close');await click('groups');await loc('#dialog [data-do=order]').click();
+      await loc('#dialog input').fill('SL₂(ℤ₅)');assert.equal(await count('#dialog [data-group="2I"]'),1);
+      await loc('#dialog input').fill('24');assert.equal(await count('#dialog [data-group]'),15);
+      await loc('#dialog [data-group=SL23]').click();
+      await sub('h1');assert.equal(await count('#lattice .eligible'),3);
+      assert.ok(await loc('#tower').isVisible());await sub('h6');
+      assert.match(await text('#sequences'),/not normal/);
+      assert.ok(await loc('#tower').isHidden());
+      await sub('center');await sub('e');
+      assert.equal(await count('#sequences .sequence'),5);
+      await click('pin');await sub('h1');await sub('h7');await sub('center');await sub('e');
+      assert.match(await text('#readout'),/Different chains/);
+      await page.reload();assert.match(await text('#readout'),/Different chains/);
+      await click('other-game');await sub('center');await sub('h1');await sub('G');
+      assert.match(await text('#instruction'),/complete/);
+      assert.equal(await count('#sequences .sequence'),4);
+      assert.equal(await count('#ascending .sequence'),3);
+      assert.equal(await count('#sequences .sequence:last-child.terminal'),1);
+      assert.equal(await count('#ascending .sequence .sentence'),3);
+      const sentences=await loc('#ascending .sentence').allTextContents();
+      sentences.forEach((s,i)=>assert.ok(s.replaceAll('\u200b','').includes('constructible from C1 with '+(i+1)+(i?' abelian extensions':' central extension')+'.')));
+      assert.equal(await count('.strip .sentence'),7);
+      assert.equal(await loc('.strip .sentence').first().textContent(),'start here');
+      assert.match(await loc('.strip .sentence').nth(1).textContent(),/^extend /);
+      await click('captions');assert.equal(await count('.strip .sentence'),0);await click('captions');
+      assert.equal(await count('#tower .quotient-cell'),4);
+      const tops=await loc('#tower .quotient-cell [data-group-id=G]').evaluateAll(nodes=>nodes.map(n=>n.getScreenCTM().f));
+      assert.equal(tops.length,4);assert.ok(Math.max(...tops)-Math.min(...tops)<.5);
+      await loc('#tower [data-pair="1"]').click();
+      assert.equal(await count('.sequence.lit[data-row="1"]'),2);
+      await click('strip-plus');
+      assert.ok(await loc('.strip-scroll').evaluate(el=>el.scrollWidth>el.clientWidth));await click('strip-minus');
+      await click('quotients');assert.equal(await count('.strip'),0);await click('quotients');
+      await click('rebuild');await click('graph');await click('next');await click('next');
+      assert.equal(await count('#graph .vertex.active'),4);
+      await click('kernel');assert.match(await text('#dialog'),/products differ/);await click('close');
+      await click('cosets');await click('next');
+      assert.equal(await count('#graph .vertex.active'),2);
+      await click('kernel');assert.match(await text('#dialog'),/This is a central extension/);await click('close');
+      await click('cosets');await click('graph');
+      await click('tab-chief');await click('mode-chief');await sub('h1');await sub('h6');
+      assert.match(await text('#feedback'),/not normal/);
+      await click('tab-abelian');await click('maximal');await click('next');await click('next');await click('next');
+      assert.match(await text('#tower h2'),/iteratively with abelian extensions/);
+      await loc('#ascending [data-row="0"] .row-bg').click();
+      assert.match(await text('#sequences .reading'),/is an extension of/);
+      assert.match(await text('#ascending .reading'),/is an abelian extension of/);
+      await loc('#tower [data-pair="2"]').click();
+      assert.match(await text('#ascending .reading'),/is an abelian extension of/);
+      assert.equal(await text('[data-do=tab-build]'),'Iterative extensions');
+      assert.ok(await loc('#ascending .sequence').evaluateAll(rows=>rows.every(row=>{
+        const colors=[...row.querySelectorAll('text:not(.sentence)')].slice(0,5).map(t=>t.getAttribute('fill'));
+        return colors[1]===colors[3]&&colors[1]!==colors[2];
+      })));
+      await click('tab-build');await loc('[data-do=from-derived]').waitFor();await click('graph');await click('reset');
+      for(const n of [1,3,12,24]){
+        if(n>1)await click('next');
+        assert.equal(await count('#graph .vertex'),n);
+      }
+      await img('build');
+      await click('side');await click('side-left');await click('side');await click('side-right');
+      await click('graph');await click('settings');await click('symbols');
+      for(const k of ['index','order']){
+        const control=loc('#dialog [data-do='+k+']');
+        assert.equal(await control.innerText(),'Hide '+k);
+        assert.equal(await control.getAttribute('aria-checked'),'false');
+        await click(k);assert.equal(await control.getAttribute('aria-checked'),'true');
+      }
+      assert.equal(await count('#lattice .axis'),0);
+      await click('index');await click('close');
+      assert.equal(await count('#lattice .axis'),1);
+      await click('settings');await click('symbols');await click('order');await click('close');
+      await click('tex');await click('file-1');assert.match(await loc('#tikz-view textarea').inputValue(),/tikzpicture/);
+      await loc('#tikz-view select').selectOption('va');
+      await save(loc('#tikz-view .outlink'));await loc('#tikz-view .choose').click();
+      await click('tex');await click('file-3');
+      await loc('#tikz-view select').selectOption('generic');
+      await save(loc('#tikz-view .outlink'));await loc('#tikz-view .choose').click();
+      await click('svg');
+      const svg=await save(loc('[data-do=file-all]'));
+      assert.match(fs.readFileSync(svg,'utf-8'),/short exact sequences/);
+      const pic=await browser.newPage({viewport:{width:1320,height:520}});
+      await pic.goto(pathToFileURL(svg).href);await pic.screenshot({path:path.join(out,'svg.png')});await pic.close();
+      if(file==='index.html'){
+        await loc('#exports [data-clip]').click();await page.waitForTimeout(380);
+        await img('export');
+        assert.doesNotMatch(await text('dialog #status'),/Could not/);
+        await save(loc('button[data-type=gif]'));
+        await page.keyboard.press('Escape');
+        await loc('#exports [data-clip]').click();await page.waitForTimeout(400);
+        if(await loc('button[data-type=mp4]').isVisible())await save(loc('button[data-type=mp4]'));
+        await page.keyboard.press('Escape');
+      }
+      await goto('Q16/up');await sub('center');assert.equal(await count('#lattice .faded'),1);
+      await click('maximal');await click('next');await click('next');assert.match(await text('#instruction'),/class 3/);
+      assert.match(await text('#tower h2'),/iteratively with central extensions/);
+      await loc('#ascending [data-row="2"] .row-bg').click();
+      assert.match(await text('#ascending .reading'),/is a central extension of/);
+      await click('mode-down');await click('next');await click('undo');await click('next');
+      await click('tab-ladders');await loc('#normal-pick').waitFor();assert.equal(await count('g[data-from-sub]'),2*await count('#normal-pick option')-2);
+      await sub('center');assert.equal(await count('g[data-from-sub]'),2);
+      await click('follow-upper');await click('arrow-lower');assert.equal(await count('g[data-from-sub]'),1);
+      await click('all');await click('tab-compare');await click('show-derived');await click('show-upper');
+      await click('open-lower');assert.match(await text('#instruction'),/class 3/);
+      // The outer Q8 arrows curve above their ascending covers and below
+      // their descending covers, even when only one direction is visible.
+      await goto('Q16/ladders');
+      for(const which of ['both','upper','lower']){
+        await click('arrow-'+which);
+        const bends=await page.evaluate(()=>Array.from(document.querySelectorAll('#lattice .steps g'),g=>{
+          const {fromSub:from,kind}=g.dataset;
+          if(!['h2','h3'].includes(from))return true;
+          const path=g.querySelector('path'),p=path.getPointAtLength(path.getTotalLength()/2);
+          const start=path.getPointAtLength(0),end=path.getPointAtLength(path.getTotalLength());
+          return Math.sign(p.y-(start.y+end.y)/2)===(kind==='upper'?-1:1);
+        }));
+        assert.ok(bends.length>0&&bends.every(Boolean),which);
+      }
+      await click('arrow-both');await sub('h4');
+      assert.equal(await count('#lattice .subnode.central-upper'),4);
+      assert.equal(await count('#lattice .subnode.central-lower'),1);
+      assert.equal(await count('#lattice .cover.central-upper'),6);
+      assert.match(await text('.ladders'),/smallest normal subgroup/);
+      await loc('.move-list summary').first().click();
+      assert.equal(await count('.move-list[open] button'),4);
+      for(const move of await loc('.move-list[open] button').all()){
+        await move.hover();
+        const id=await move.getAttribute('data-term');
+        assert.equal(await count('#lattice .proposal[data-sub="'+id+'"]'),1);
+      }
+      await loc('.move-list[open] [data-term=G]').click();
+      assert.equal(await count('#lattice .standing[data-sub=G]'),1);
+      await loc('.move-list summary').click();
+      assert.equal(await count('.move-list[open] button'),4);
+      await loc('.move-list[open] [data-term=h4]').click();
+      await click('subClasses');await click('normals');
+      assert.equal(await count('#lattice .class-ring'),2);
+      assert.equal(await count('#lattice .subnode.normal'),7);
+      await click('view-diagram');assert.equal(await count('#lattice .class-ring'),0);
+      assert.equal(await count('#lattice .subnode.central-upper'),4);
+      await click('highlights');assert.equal(await count('#lattice .subnode.central-upper'),0);
+      assert.equal(await count('#lattice .steps g'),2);
+      await click('highlights');await click('arrow-lower');
+      assert.equal(await count('#lattice .subnode.central-upper'),0);
+      assert.equal(await count('#lattice .subnode.central-lower'),1);
+      await click('view-lattice');await click('subClasses');await click('normals');
+      await goto('S5/composition');assert.equal(await count('#lattice [data-sub]'),19);
+      await click('view-lattice');assert.equal(await count('#lattice [data-sub]'),156);
+      await page.reload();assert.equal(await count('#lattice [data-sub]'),156);
+      await goto('2I/composition');assert.equal(await count('#lattice [data-sub]'),12);
+      await sub('center');await sub('e');assert.equal(await count('#ascending .sequence'),2);
+      await goto('SL23/composition?diagram=1');await sub('h1');
+      assert.equal(await count('#lattice .eligible'),1);await sub('h6');
+      assert.equal(await count('#dialog [data-pick]'),3);await loc('#dialog [data-pick=h7]').click();
+      assert.match(page.url(),/path=G.h1.h7/);await click('view-lattice');
+      assert.equal(await count('#lattice .standing[data-sub=h7]'),1);
+      await goto('S5/derived');await click('next');assert.match(await text('#instruction'),/not solvable/);
+      await goto('SL23/upper');await click('next');assert.match(await text('#instruction'),/not nilpotent/);
+      await goto('A5/composition');await sub('e');assert.match(await text('#instruction'),/complete/);
+      await goto('C1/build');assert.match(await text('#readout'),/starting group/);
+      await goto('D4/composition');await click('plus');await click('minus');await click('expand');await page.keyboard.press('Escape');
+      await click('seq');assert.equal(await count('#sequences'),0);await click('seq');
+      await click('play');await page.waitForTimeout(1700);await click('play');assert.equal(await count('#sequences .sequence:not(.proposed,.terminal)'),1);
+      await click('graph');await click('cosets');
+      assert.equal(await count('#graph .vertex'),8);
+      await click('graph');
+      await goto('D4/up');await sub('center');await sub('rot');await sub('G');await click('rebuild');
+      await click('next');await click('next');await page.reload();await click('graph');assert.equal(await count('#graph .vertex'),4);
+      await click('graph');await click('return-series');assert.equal(await count('#sequences .sequence'),4);
+      await goto('SA8/ladders');await img('ladders');
+      await click('tex');await loc('#tikz-view select').selectOption('generic');
+      await save(loc('#tikz-view .outlink'));await loc('#tikz-view .choose').click();
+      await goto('C2x5/composition');await click('plus');
+      assert.equal(await count('#lattice .eligible'),31);
+      await loc('[data-pick]').first().click();
+      assert.equal(await count('#lattice .eligible'),15);
+      assert.ok(await loc('#lat-place').evaluate(host=>{
+        const a=host.getBoundingClientRect(),b=host.querySelector('.standing').getBoundingClientRect();
+        return b.left>a.left&&b.right<a.right&&b.top>a.top&&b.bottom<a.bottom;
+      }));
+      for(const mode of ['ladders','compare']){
+        await goto('C8dotC4/'+mode+'?normals=1&subClasses=1');
+        for(const id of mode==='compare'?['h10']:['h10','h14']){
+          const left=await loc('#lattice [data-kind=upper][data-from-sub='+id+'] path').evaluate(p=>
+            p.getPointAtLength(p.getTotalLength()/2).x < document.querySelector('#lattice [data-sub=G]').transform.baseVal.getItem(0).matrix.e);
+          assert.ok(left,mode+' '+id);
+        }
+      }
+      await img('compare');
+      await goto('SL23/build');await img('extensions');
+      await goto('D6/composition');await img('game');
+      assert.deepEqual(errors,[]);
+      console.log('UI passed',file);
+    }
+    if(process.argv.includes('--all')){
+      const entries=require('../series').entries;
+      for(const [i,e] of entries.entries()){
+        await goto(e.key+'/ladders?graph=1');
+        assert.match(page.url(),/ladders/);
+        assert.equal(await count('#graph .vertex'),e.size,e.key);
+        const invalid=await page.evaluate(()=>/NaN|undefined|Infinity/.test(document.querySelector('#stage').innerHTML));
+        if(invalid)throw Error(e.key);
+        await goto(e.key+'/build?diagram=1&graph=0&seq=1');
+        const check=await page.evaluate(()=>{
+          const rows=document.querySelectorAll('#ascending [data-row]').length;
+          const strip=document.querySelector('#tower .strip');
+          if(/NaN|undefined|Infinity/.test(document.querySelector('#paper').innerHTML))return 'invalid values';
+          if(rows&&strip?.querySelectorAll('.quotient-cell').length!==rows+1)return 'missing quotient';
+          const tops=[...document.querySelectorAll('#tower [data-group-id=G]')].map(n=>n.getScreenCTM().f);
+          if(Math.max(...tops)-Math.min(...tops)>.5)return 'misaligned strip';
+          if(strip&&[...strip.querySelectorAll('.subnode text')].some(t=>{
+            const m=t.getScreenCTM();
+            return Math.abs(m.a-m.d)>.001||t.hasAttribute('textLength');
+          }))return 'compressed label';
+          const cells=[...document.querySelectorAll('#tower .quotient-cell')];
+          for(const [i,cell] of cells.entries()){
+            const kept=cell.querySelectorAll('.retained');
+            if(!kept.length)continue;
+            const next=cells[i-1].querySelectorAll('.subnode');
+            if(next.length!==kept.length)return 'changed interval';
+            for(let j=0;j<next.length;j++){
+              const a=kept[j].getScreenCTM(),b=next[j].getScreenCTM();
+              if(Math.abs(a.a-b.a)>.001||Math.abs(a.f-b.f)>.1||
+                  Math.abs(a.e-kept[0].getScreenCTM().e-b.e+next[0].getScreenCTM().e)>.1)return 'changed scale or position';
+            }
+          }
+          return 'ok';
+        });
+        assert.equal(check,'ok',e.key);
+        if(i%25===0)console.log('Rendered',i,e.key);
+      }
+    }
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

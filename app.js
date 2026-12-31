@@ -1,0 +1,906 @@
+(()=>{
+  'use strict';
+  const {math:m,plain,ink}=Draw;
+  const $=id=>document.getElementById(id);
+  const shapes={
+    home:'M3 10 12 2l9 8v11h-6v-8H9v8H3z',next:'M4 12h16m-6-6 6 6-6 6',
+    help:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M9 9a3 3 0 1 1 4 2.82c-1 .5-1 1-1 2M12 17h.01',
+    reset:'M3 11a9 9 0 1 1 2 7M3 5v6h6',play:'M6 3v18l14-9z',pause:'M7 4v16M17 4v16',
+    expand:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',shrink:'M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3',
+    down:'m6 9 6 6 6-6',x:'M6 6l12 12M18 6 6 18',swap:'M3 8h18l-5-5M21 16H3l5 5',
+    undo:'M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2',forward:'M5 5v14L16 12ZM19 5v14',
+    download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+    link:'M10 14l4-4M8 11l-3 3a4 4 0 0 0 6 6l3-3M16 13l3-3a4 4 0 0 0-6-6l-3 3',
+    more:'M2 6h6m4 0h10M2 18h10m4 0h6M8 3h4v6H8zM12 15h4v6h-4z',
+    plus:'M5 12h14M12 5v14',minus:'M5 12h14',groups:'M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12'
+  };
+  const icon=(key,n=17)=>'<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" width="'+n+'" height="'+n+'" fill="'+(key==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8"><path d="'+shapes[key]+'"/></svg>';
+  const btn=(action,body,cls='',attr='')=>'<button data-do="'+action+'" class="'+cls+'" '+attr+'>'+body+'</button>';
+  const tool=(action,glyph,label,disabled=false)=>btn(action,icon(glyph),'icon-only','title="'+label+'" aria-label="'+label+'"'+(disabled?' disabled':''));
+  const toggle=(key,label,value)=>btn(key,'<span class="track"></span>'+label,'toggle','role="switch" aria-checked="'+value+'"');
+  const switcher=(options,value)=>'<div class="switch">'+Object.entries(options).map(([key,label])=>btn(key,label,'','aria-pressed="'+(value===key)+'"')).join('')+'</div>';
+  const plural=(n,s)=>n+' '+s+(n===1?'':'s');
+  const topics={composition:'Composition',chief:'Chief',abelian:'Abelian',central:'Central',ladders:'Chutes & ladders',compare:'Compare series',build:'Iterative extensions'};
+  const modes={composition:['composition'],chief:['chiefUp','chief'],abelian:['abelian','derived'],central:['up','upper','down','lower'],ladders:['ladders'],compare:['compare'],build:['build']};
+  const labels={composition:'Composition series',chiefUp:'Chief series',chief:'Chief series',abelian:'Abelian series',derived:'Derived series',down:'Central descents',up:'Central ascents',upper:'Ascending central series',lower:'Descending central series'};
+  const starters={composition:'D6',chief:'SL23',abelian:'S4',central:'Q16',ladders:'SA8',compare:'C8dotC4',build:'SL23'};
+  const tracks=['upper','lower','derived'];
+  const up=k=>['upper','up','chiefUp'].includes(k);
+  const topic=k=>Object.keys(modes).find(t=>modes[t].includes(k));
+  const term=(k,i)=>k==='derived'?(i<4?m('G'+'′'.repeat(i)):m('G')+'<sup>('+i+')</sup>'):m(k==='upper'?'Z_'+i:'L_'+i);
+  const examples=[
+    ['D6','composition','Play the composition game','Can you change the order of the simple factors?'],
+    ['SL23','chiefUp','Build a chief series','Why do the three copies of C₄ disappear as choices?'],
+    ['S4','abelian','Take abelian descents','Find the shortest route to the trivial subgroup.'],
+    ['Q16','up','Climb through the centers','Follow the center of each successive quotient.'],
+    ['SA8','ladders','Chutes & ladders','Trace both arrows from each normal subgroup.'],
+    ['C8dotC4','compare','Compare three series','Do the central series meet at the same C₄?'],
+    ['SL23','build','Build with abelian kernels','Start at 1, then construct C₃, A₄ and SL₂(ℤ₃).'],
+    ['Q16','build','Build with central kernels','Extend V₄ to D₄ and then to Q₁₆.', 'upper']
+  ];
+  let side='right',sort='family',M,S,timer=null,pinned=null,notice='',hover=null,activeRow=-1;
+  try{side=localStorage.getItem('group-extensions.side')==='left'?'left':'right'}catch{}
+  const prefs={diagram:false,subClasses:false,highlights:true,types:true,index:true,order:true,normals:false,fade:true,graph:false,seq:true,quotients:true,captions:true,cosets:false,symbols:false};
+  const defaultDiagram=model=>model.subs.length>=35&&
+    3*model.subs.filter(h=>h.rep===h.id).length<=2*model.subs.length;
+  const nodeId=H=>prefs.diagram?H.rep:H.id;
+  const name=H=>M.D.name(H,M.settings);
+  const named=H=>H===M.G||H===M.one?m(H.type):m(name(H))+' ≅ '+m(H.type);
+  const types=chain=>chain.map(H=>m(H.type)).join(' <span class="relation">⊵</span> ');
+  const factors=chain=>chain.slice(1).map((H,i)=>M.type(chain[i],H));
+  const asTop=(path,kind)=>up(kind)?path.slice().reverse():path;
+  const pathLabel=p=>p.map(H=>H.id).join('.');
+  const byId=id=>Object.hasOwn(M.A.byId,id)?M.A.byId[id]:null;
+  const modeStart=kind=>up(kind)?M.one:M.G;
+  function href(key,kind,extra={}){
+    const q=new URLSearchParams(extra);
+    if(side==='left')q.set('rtl','1');
+    return '#'+key+'/'+kind+(q.size?'?'+q:'');
+  }
+  function serial(){
+    const q={};
+    if(S.path.length>1)q.path=pathLabel(S.path);
+    if(S.topic==='build'){
+      q.from=S.from;
+      if(S.custom)q.series=pathLabel(S.custom);
+    }
+    if(S.topic==='build'||S.topic==='compare')q.n=S.n;
+    if(S.topic==='compare')q.show=S.show.join('.');
+    if(S.focus)q.focus=S.focus.id;
+    if(S.layout)q.layout=S.layout;
+    if(S.zoom!==1)q.zoom=S.zoom;
+    if(S.topic==='ladders')q.arrows=S.arrows;
+    if(pinned&&pinned.topic===S.topic)q.kept=pathLabel(pinned.path);
+    for(const [k,v] of Object.entries(prefs))q[k]=+v;
+    q.rtl=+(side==='left');
+    return href(M.A.key,S.kind,q);
+  }
+  function save(){history.replaceState(null,'',serial())}
+  function stop(){clearInterval(timer);timer=null}
+  function start(key,kind,q=new URLSearchParams()){
+    stop();hover=null;notice='';activeRow=-1;
+    const rtl=q.get('rtl');
+    if(rtl!==null)side=rtl==='1'?'left':'right';
+    if(!M||M.A.key!==key||M.A.side!==side){
+      if(M?.A.key!==key)pinned=null;
+      M=Series.model(key,side);
+    }
+    if(!S||S.group!==key)prefs.diagram=defaultDiagram(M);
+    const t=topic(kind);
+    const from=tracks.includes(q.get('from'))?q.get('from'):'derived';
+    let custom=null;
+    if(t==='build'&&q.has('series')){
+      const chain=q.get('series').split('.').map(byId);
+      const rule=from==='derived'?'abelian':'down';
+      if(chain[0]===M.G&&chain.at(-1)===M.one&&chain.slice(1).every((K,i)=>K?.normal&&M.moves(rule,chain[i]).includes(K)))custom=chain;
+    }
+    const limit=t==='build'?(custom||M.chains[from]).length-1:Math.max(...tracks.map(k=>M.chains[k].length-1));
+    const layouts=Series.groupGeometry.latticeLayouts(key);
+    S={group:key,kind,topic:t,custom,path:[modeStart(kind)],redo:[],from,limit,zoom:Math.max(1,Math.min(12,Number(q.get('zoom'))||1)),
+      layout:layouts.includes(q.get('layout'))?q.get('layout'):layouts[0],
+      n:q.has('n')?Math.max(0,Math.min(limit,parseInt(q.get('n'))||0)):limit,
+      show:tracks.filter(k=>!q.has('show')||q.get('show').split('.').includes(k)),
+      focus:byId(q.get('focus')),arrows:['upper','lower'].includes(q.get('arrows'))?q.get('arrows'):'both'};
+    if(!S.show.length)S.show=[...tracks];
+    if(t==='ladders'&&!S.focus?.normal)S.focus=null;
+    for(const k of Object.keys(prefs))if(q.has(k))prefs[k]=q.get(k)==='1';
+    if(isGame())for(const id of (q.get('path')||'').split('.').slice(1)){
+      const next=byId(id);
+      if(!M.moves(kind,S.path.at(-1)).includes(next))break;
+      S.path.push(next);
+    }
+    if(q.has('kept')&&['composition','chief'].includes(t)){
+      const kept=q.get('kept').split('.').map(byId);
+      if(kept[0]===M.G&&kept.at(-1)===M.one&&kept.slice(1).every((h,i)=>M.moves(t,kept[i]).includes(h))){
+        pinned={path:kept,factors:factors(kept),topic:t};
+      }
+    }
+    document.title=plain(M.G.type)+' · '+(labels[kind]||topics[t])+' · Visual Algebra';
+    $('landing').hidden=true;$('explorer').hidden=false;
+    header();render();
+    const selected=$('topics').querySelector('[aria-pressed=true]');
+    if(selected)$('topics').scrollLeft=selected.offsetLeft-$('topics').offsetLeft-15;
+  }
+  function route(){
+    const [path,params]=location.hash.slice(1).split('?'),[key,kind]=path.split('/');
+    $('dialog').close();document.body.classList.remove('expanded');
+    if(!Series.catalog.has(key)){home();return}
+    start(key,topic(kind)?kind:'composition',new URLSearchParams(params));
+    window.scrollTo(0,0);
+  }
+  function navigate(key,kind,extra={}){
+    const url=href(key,kind,extra);
+    if(location.hash===url)route();else location.hash=url;
+  }
+  function header(){
+    $('topics').innerHTML=Object.entries(topics).map(([k,text])=>btn('tab-'+k,text,'','aria-pressed="'+(S?.topic===k)+'"')).join('');
+    $('tools').innerHTML=(S?'<a class="back-home" href="#home">'+icon('home')+'Home</a>':'')+
+      btn('groups',icon('groups')+'Groups','quiet')+
+      btn('side',(side==='right'?'Left to right':'Right to left')+icon('down',15),'outline','title="Multiplication convention"')+
+      btn('help',icon('help')+'How to use','primary');
+  }
+  function directory(){
+    return '<div class="directory-head"><h2>Choose a group</h2><input type="search" aria-label="Find a group" placeholder="Find a group or order">'+switcher({family:'By family',order:'By order'},sort)+'</div><div class="group-list"></div>';
+  }
+  function fillList(host){
+    const clean=s=>s.toLowerCase().replace(/[₀-₉]/g,c=>'₀₁₂₃₄₅₆₇₈₉'.indexOf(c)).replace(/ℤ/g,'z').replace(/[ _^(){}\\]/g,'').replace(/[×⋊]/g,'x');
+    const query=clean(host.querySelector('input').value);
+    const keys=sort==='family'?['Cyclic','Abelian','Dihedral groups','Dicyclic groups','Other named groups','Other direct products','Other semidirect products']:[...new Set(Series.entries.map(e=>e.size))];
+    const link=e=>'<a data-group="'+e.key+'" href="'+href(e.key,S?.kind||'composition',S?.topic==='build'?{from:S.from}:{})+'" title="'+(e.title||plain(e.type))+' · Order '+e.size+'">'+m(e.key==='D3'?'D_3 ≅ S_3':e.key==='2I'?'2I ≅ SL_2(ℤ_5)':e.type)+(sort==='family'&&e.family!=='Cyclic'?'<small>'+e.size+'</small>':'')+'</a>';
+    host.querySelector('.group-list').innerHTML=keys.map(k=>{
+      const entries=Series.entries.filter(e=>(sort==='family'?e.family:e.size)===k&&
+        (!query||(/^\d+$/.test(query)?e.size===+query:clean([e.key,plain(e.type),e.title,e.key==='D3'?'S3':e.key==='2I'?'SL2Z5 SL25':''].join(' ')).includes(query))));
+      return entries.length?'<div><small>'+(sort==='order'?'Order '+k:({Cyclic:'Cyclic groups',Abelian:'Other abelian groups'})[k]||k)+'</small>'+entries.map(link).join('')+'</div>':'';
+    }).join('')||'<p>No match. Try a group name such as D6 or an order such as 24.</p>';
+    host.querySelectorAll('.directory-head button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.do===sort));
+  }
+  function miniature(key,kind,from){
+    const model=Series.model(key,side),K=kind==='up'?'upper':from||'derived';
+    const path=kind==='composition'?[model.G]:model.chains[K];
+    if(kind==='composition')while(path.at(-1)!==model.one)path.push(model.moves(kind,path.at(-1))[0]);
+    const chain=asTop(path,K);
+    const arrows=kind==='ladders'?model.normals.flatMap(H=>['upper','lower'].map(k=>({from:H,to:model[k](H),kind:k}))):[];
+    const svg=Draw.lattice(model,{path,arrows,steps:arrows.length?[]:Draw.rows(model,chain,false),settings:{index:false,order:false,diagram:defaultDiagram(model)}});
+    svg.setAttribute('aria-hidden','true');
+    svg.querySelectorAll('[tabindex]').forEach(g=>g.removeAttribute('tabindex'));
+    svg.querySelectorAll('text, title, rect').forEach(g=>g.remove());
+    const r=svg.viewBox.baseVal.width/46;
+    svg.querySelectorAll('.subnode').forEach(g=>{
+      const ellipse=g.querySelector('ellipse');
+      if(ellipse){ellipse.setAttribute('rx',r);ellipse.setAttribute('ry',r)}
+    });
+    svg.style.setProperty('--heavy',r*.51);
+    return '<span class="thumb">'+svg.outerHTML+'</span>';
+  }
+  function home(){
+    stop();S=null;header();
+    $('landing').hidden=false;$('explorer').hidden=true;
+    document.title='Group extensions & series · Visual Algebra';
+    const row=([key,kind,title,desc,from])=>'<a class="starter" href="'+href(key,kind,from?{from}:{})+'">'+miniature(key,kind,from)+'<span>'+m(Series.catalog.get(key).type)+' · '+title+'<small>'+desc+'</small></span>'+icon('next')+'</a>';
+    $('landing').innerHTML='<div class="starters"><section><h2>Build a subnormal series</h2><p>Choose each step on a subgroup lattice and follow the short exact sequences.</p>'+examples.slice(0,4).map(row).join('')+'</section>'+
+      '<section><h2>Compare series & build groups</h2><p>See how iterated abelian and central extensions recover a group.</p>'+examples.slice(4).map(row).join('')+'</section></div>'+
+      '<section id="directory">'+directory()+'</section>';
+    fillList($('directory'));window.scrollTo(0,0);
+  }
+  function dialog(title,body,wide=false){
+    const d=$('dialog');
+    d.classList.toggle('wide',wide);
+    d.innerHTML='<div class="heading"><h2 id="dialog-title">'+title+'</h2>'+tool('close','x','Close')+'</div><div class="dialog-content">'+body+'</div>';
+    if(!d.open)d.showModal();
+  }
+  function help(){
+    dialog('How to use',`
+      <h3>Build a series</h3><p>Click a green option on the lattice, or its button below the diagram. Hover or focus to preview the next exact sequence. Use Undo to try another branch. Play follows one possible path. Each color marks an interval, including every cover inside it.</p>
+      <p><b>Composition.</b> Take a simple descent to a maximal proper normal subgroup of the current group. An intermediate subgroup may still exist. It need not be normal. Finish a chain and keep it to compare the factors of a second one.</p>
+      <p><b>Chief.</b> Start at the bottom. Each step chooses a minimal nontrivial normal subgroup of the current quotient. From the top, keep only terms normal in the original group.</p>
+      <p><b>Abelian.</b> Descend from ${m('H')} to any proper subgroup containing ${m('[H,H]')}. Maximal jumps give the derived series.</p>
+      <p><b>Central.</b> Ascend from ${m('N')} to ${m('H')} when ${m('H/N ≤ Z(G/N)')}. From ${m('H')} descend to ${m('N')} when ${m('[G,H] ≤ N')}. Both terms are normal in ${m('G')}.</p>
+      <p>In the subgroup panel, <b>Diagram</b> groups conjugate subgroups into a single node. The left subscript counts the subgroups in the class. When several legal moves share a node, click it to choose a specific subgroup. Choose <b>Lattice</b> to see individual subgroups. Turn on <b>Conjugacy classes</b> to outline each class or <b>Normal subgroups</b> to mark the singleton classes in green.</p>
+      <p>In <b>Chutes &amp; ladders</b>, select a normal subgroup. Blue shading marks every central ascent and red shading marks every central descent. The arrows mark the largest upward jump and the largest downward jump. Expand the count of possible steps and hover over a subgroup to locate it. Select it to follow that step. Turn off <b>Highlight all central steps</b> to keep just the arrows.</p>
+      <h3>Read the sequences</h3><p>Each row ${m('1 → N ↪ E ↠ Q → 1')} says that ${m('E')} is an extension of ${m('Q')} by ${m('N')}. Beside the lattice, read down through the kernels. Each kernel becomes the middle group in the row below. When the chain reaches 1, the final row is trivial.</p>
+      <p>When every term is normal in ${m('G')}, a second diagram below reads up through successive quotients. Each quotient becomes the middle group one row higher. Each highlighted interval above a circled kernel reproduces the preceding lattice. Select a row or a quotient lattice to match the two readings.</p>
+      <p>In <b>Iterative extensions</b>, reset to the starting group and add a kernel at each step. Choose <b>Check kernel</b> to test whether it is central. The optional Cayley graph shows that kernel inside the newly constructed group. Switch on Cosets to see which vertices project to each element of the previous group. In <b>Compare series</b>, the labels ${m('Z_i')}, ${m('L_i')} and the primes on ${m('G')} follow Chapter 6 of <i>Visual Algebra</i>. A loop marks a stable term.</p>
+      <h3>Share a view</h3><p>Copy a link, save an SVG, or use View TeX for editable TikZ. Export previews a replay and saves a GIF or, where supported, an MP4. On large lattices use the zoom buttons and scroll to inspect individual subgroups.</p>`);
+  }
+  function isGame(){return !!S&&modes[S.topic]&&!!labels[S.kind]}
+  function context(){
+    const {kind,topic:t}=S,game=isGame(),build=t==='build',map=t==='compare'||t==='ladders';
+    const current=game?S.path.at(-1):null,ascending=up(kind);
+    const goal=ascending?M.G:M.one,choices=game?M.moves(kind,current):[];
+    const proposal=choices.includes(hover)?hover:choices[0];
+    const chain=build?(S.custom||asTop(M.chains[S.from],S.from)):game?asTop(S.path,kind):[];
+    const validTower=chain.every(H=>H.normal);
+    const rowList=Draw.rows(M,chain,build);
+    const demo=proposal?asTop([...S.path,proposal],kind):chain;
+    const symbols=prefs.symbols&&(build?S.custom?'custom':S.from:kind);
+    const rows=Draw.sequence(M,demo,false,symbols);
+    if(proposal){
+      // A proposed descent is not yet a completed series.
+      if(!ascending&&rows.at(-1).terminal)rows.pop();
+      const preview=ascending?rows[0]:rows.at(-1);
+      preview.proposed=true;
+      if(ascending){
+        // Inserting a preview at the top must not renumber committed steps.
+        preview.i=-1;
+        preview.color=Draw.colors[rowList.length%Draw.colors.length];
+        rows.splice(1,rows.length-1,...Draw.sequence(M,chain,false,symbols));
+      }
+    }
+    const complete=game&&current===goal;
+    const blocked=game&&!complete&&!choices.length;
+    const focus=map?(hover||S.focus):build?chain[S.n]:current;
+    return {kind,t,game,build,map,current,ascending,goal,choices,proposal,chain,symbols,validTower,rowList,rows,complete,blocked,focus};
+  }
+  function controls(c){
+    const {kind,t,game,build}=c;
+    const choose=btn('groups',m(M.G.type)+icon('down',19),'group-select','aria-label="Choose a group"')+'<span class="badge">Order '+M.A.size+'</span>';
+    let options='';
+    if(t==='composition')options='<span class="caption">Simple descents</span>';
+    if(t==='chief')options=switcher({'mode-chiefUp':'↑ Ascend','mode-chief':'↓ Descend'},'mode-'+kind);
+    if(t==='central')options=switcher({'mode-up':'↑ Ascend','mode-down':'↓ Descend'},'mode-'+(up(kind)?'up':'down'));
+    if(t==='central'||t==='abelian')options+=toggle('maximal','Maximal only',tracks.includes(kind));
+    if(t==='ladders')options=switcher({'arrow-both':'Both','arrow-upper':'↑ Ladders','arrow-lower':'↓ Chutes'},'arrow-'+S.arrows);
+    if(build)options=switcher({'from-derived':'Abelian','from-upper':'Central ↑','from-lower':'Central ↓'},'from-'+S.from);
+    const end=game?!c.choices.length:S.n===S.limit;
+    const first=game?S.path.length===1:!S.n;
+    const playback=t==='ladders'?btn('all','All normal subgroups','outline',S.focus?'':'disabled'):
+      tool('reset','reset','Reset',first)+tool('undo','undo',game?'Undo':'Previous step',first)+
+      btn('play',icon(timer?'pause':'play',15)+(timer?'Pause':end?'Replay':'Play'),'outline',!game&&!S.limit||game&&end&&first?'disabled':'')+
+      btn('next',icon('forward',15)+'Step','primary',end?'disabled':'');
+    $('controls').innerHTML='<div class="pair">'+choose+'</div><div class="maps">'+options+'</div><div class="actions">'+playback+'</div>';
+    $('bar').innerHTML='<div class="options">'+(c.map?'':toggle('seq','Exact sequences',prefs.seq))+
+      toggle('graph','Cayley graph',prefs.graph)+btn('settings',icon('more')+'Display','quiet')+'</div>'+
+      '<div class="actions" id="exports">'+btn('tex','View TeX','view-tikz')+tool('svg','download','Download SVG')+tool('copy','link','Copy link to this view')+
+      tool('expand',document.body.classList.contains('expanded')?'shrink':'expand','Toggle full screen')+'</div>';
+    if(t==='ladders'||(game?(S.path.length>1||c.choices.length):S.limit))AnimationExport.bind($('exports'),movie);
+  }
+  function instruction(c){
+    const {kind,t,current:H,game,choices,complete,blocked}=c;
+    let title='',body='',count='';
+    if(game){
+      const total=(t==='composition'||t==='chief')?M.count(kind,modeStart(kind)):null;
+      count=total?total.toLocaleString()+' '+t+' series':'Step '+(S.path.length-1);
+      if(complete){
+        title=labels[kind]+' complete';
+        body=S.path.length===1?'The trivial group needs no steps.':'You reached '+m(H.type)+' in '+plural(S.path.length-1,'step')+'.';
+        if(t==='central')body+=' The group is nilpotent of class '+(M.chains.upper.length-1)+'.';
+        if(t==='abelian')body+=' The group is solvable of derived length '+(M.chains.derived.length-1)+'.';
+      }else if(blocked){
+        title='The series stabilizes at '+m(H.type);
+        if(t==='abelian')body=m('[H,H] = H')+' here. No further abelian descent is possible, so '+m('G')+' is not solvable.';
+        else body=(up(kind)?m('Z(G/N) = 1')+' here.':m('[G,H] = H')+' here.')+' No further central step is possible, so '+m('G')+' is not nilpotent.';
+      }else{
+        title=({composition:'Choose a maximal normal subgroup',chiefUp:'Choose a minimal normal subgroup of the quotient',chief:'Choose a maximal proper term normal in G',
+          abelian:'Take an abelian descent',derived:'Take the maximal abelian descent',up:'Take a central ascent',upper:'Take the maximal central ascent',down:'Take a central descent',lower:'Take the maximal central descent'})[kind];
+        const facts={
+          composition:'From '+m('H ≅ '+H.type)+', choose '+m('K')+' so that '+m('H/K')+' is simple.',
+          chiefUp:'Above '+m('N ≅ '+H.type)+', choose the next subgroup normal in '+m('G')+'.',
+          chief:'Below '+m('H ≅ '+H.type)+', skip any subgroup that fails normality in '+m('G')+'.',
+          abelian:'Choose '+m('K')+' with '+m('[H,H] ≤ K < H')+'. Then '+m('H/K')+' is abelian.',
+          derived:'Jump from '+m('H ≅ '+H.type)+' to '+m('[H,H]')+'.',
+          up:'Choose '+m('H')+' above '+m('N ≅ '+H.type)+' with '+m('H/N ≤ Z(G/N)')+'.',
+          upper:'Find '+m('H')+' above '+m('N ≅ '+H.type)+' with '+m('H/N = Z(G/N)')+'.',
+          down:'Choose '+m('N')+' with '+m('[G,H] ≤ N < H')+'. Then '+m('H/N ≤ Z(G/N)')+'.',
+          lower:'Jump from '+m('H ≅ '+H.type)+' to '+m('[G,H]')+'.'
+        };
+        body=facts[kind];
+      }
+    }else if(c.build){
+      const a=S.from==='derived',good=a?M.solvable:M.nilpotent,word=a?'abelian':'central';
+      title=good?'Build '+m(M.G.type)+' by '+word+' extensions':'Why the construction stops';
+      count='Step '+S.n+' of '+S.limit;
+      body=good?(a?'A group is solvable exactly when it can be built from 1 using abelian kernels.':'A group is nilpotent exactly when it can be built from 1 using central kernels.'):
+        m(M.G.type)+' is '+(a?'not solvable.':'not nilpotent.')+' '+(S.from==='upper'?'The ascending central series stops below the top.':'A nontrivial subgroup survives every descent.');
+    }else if(t==='compare'){
+      title='Compare the three series';body='Select a term to locate it on the lattice. A loop marks a stable term.';
+      count='Step '+S.n+' of '+S.limit;
+    }else{
+      title='Chutes & ladders';
+      body=S.focus?'Arrows show maximal steps. '+(prefs.highlights?'Shading shows every strict central step in the displayed directions. ':'')+'A loop means no strict step is possible.':
+        'Select a normal subgroup to see its central steps. Each arrow shows a maximal step. A loop marks a stable term.';
+      count=plural(M.normals.length,'normal subgroup');
+    }
+    $('instruction').innerHTML='<div><h2>'+title+'</h2><p>'+body+'</p></div><span class="counter">'+count+'</span>';
+  }
+  function transitions(c){
+    const arrows=[];
+    if(c.t==='ladders'){
+      for(const H of S.focus?[S.focus]:M.normals)for(const kind of ['upper','lower']){
+        if(S.arrows==='both'||S.arrows===kind)arrows.push({kind,from:H,to:M[kind](H)});
+      }
+    }else if(c.t==='compare')for(const kind of S.show){
+      const p=M.chains[kind];
+      for(let i=0;i<Math.min(S.n,p.length-1);i++)arrows.push({kind,from:p[i],to:p[i+1]});
+      if(S.n>=p.length-1)arrows.push({kind,from:p.at(-1),to:p.at(-1)});
+    }
+    return arrows;
+  }
+  function lattice(c){
+    const arrows=transitions(c);
+    const steps=c.build?c.rowList.slice(0,S.n):c.rowList;
+    const central=new Map();
+    if(c.t==='ladders'&&S.focus&&prefs.highlights){
+      for(const {kind} of arrows)for(const h of M.moves(kind==='upper'?'up':'down',S.focus))central.set(h,kind);
+    }
+    const options={central,mode:S.kind,map:c.map,current:c.current,focus:c.map?S.focus:c.build?c.focus:null,ascending:c.ascending&&!c.complete,
+      choices:c.choices,preview:hover,path:c.build?c.chain.slice(0,S.n+1):S.path,steps,arrows,build:c.build,
+      normals:prefs.normals,fade:prefs.fade&&!(c.complete&&c.ascending),settings:{...prefs,normal:prefs.normals,latticeLayout:S.layout,zoom:S.zoom>1}};
+    return Draw.lattice(M,options);
+  }
+  function extensionKind({hi,lo,tower}){
+    // Above, the kernel is lo in hi. Below, it is hi/lo in G/lo.
+    const abelian=tower?M.le(M.derived(hi),lo):M.derived(lo)===M.one;
+    if(!abelian)return '';
+    if(S.topic==='abelian'||(S.topic==='build'&&S.from==='derived'))return 'abelian';
+    const central=tower?M.le(M.lower(hi),lo):lo.members.every(x=>hi.members.every(y=>M.one.members.includes(M.comm(x,y))));
+    return central?'central':'abelian';
+  }
+  function quotientText(r){
+    const [k,e,q]=r.terms;
+    const phrase={central:'a central extension',abelian:'an abelian extension','':'an extension'}[extensionKind(r)];
+    return m(e)+' is '+phrase+' of '+m(q)+' by <strong style="color:'+r.color+'">'+m(k)+'</strong>.';
+  }
+  function selectedStep(c){
+    return activeRow>=0?activeRow:c.build?S.n-1:-1;
+  }
+  function showDescent(c){
+    const host=$('sequences').querySelector('.eq-place');
+    const {rows}=c;
+    if(!host||!rows.length)return;
+    let alignment=null;
+    const r=host.getBoundingClientRect();
+    if(S.zoom===1&&r.width>100&&r.height>100&&matchMedia('(min-width:761px)').matches){
+      const y=rows.map(row=>{
+        const node=$('lattice').querySelector('[data-sub="'+nodeId(row.hi)+'"]');
+        const center=node.getScreenCTM();
+        return center?center.f-r.top-5:NaN;
+      });
+      if(y.every(Number.isFinite))alignment={y,width:r.width-10,height:r.height-10};
+    }
+    const svg=Draw.equations(rows,false,selectedStep(c),alignment);
+    if(c.build)for(const g of svg.querySelectorAll('[data-row]'))g.classList.toggle('future',+g.dataset.row>=S.n);
+    host.replaceChildren(svg);
+  }
+  function sequencePanel(c){
+    const {chain,validTower,rows,build}=c;
+    const side=$('sequences');
+    side.innerHTML='<div class="pane-head"><h3>Descending short exact sequences</h3></div><div class="eq-place"></div><div class="reading"></div>';
+    const place=side.querySelector('.eq-place');
+    if(!rows.length){
+      const reason=build?S.from:c.kind;
+      const fix=up(reason)?'Z(G/N) = 1':(reason==='abelian'||reason==='derived')?'[H,H] = H':'[G,H] = H';
+      place.innerHTML='<div class="empty">'+m(fix)+'<p>No strict step from '+m(chain[0].type)+'.</p></div>';
+    }
+    const index=selectedStep(c);
+    const row=index>=0?rows.find(r=>r.i===index):rows.find(r=>r.proposed)||rows.find(r=>!r.terminal);
+    const primary=build&&!S.n?'Follow each kernel down to the next row.':row?
+      (row.proposed?'<span class="preview-note">Preview</span> ':'')+quotientText({...row,terms:[row.lo.type,row.hi.type,M.type(row.hi,row.lo)]}):
+      M.G===M.one?'The trivial group needs no steps.':'This chain has no strict steps.';
+    const issue=!validTower&&chain.find(h=>!h.normal);
+    side.querySelector('.reading').innerHTML='<p>'+primary+'</p>'+(issue?'<p class="caution">'+m(name(issue))+' is not normal in '+m('G')+', so the ascending quotient diagram is unavailable.</p>':'');
+    showDescent(c);
+  }
+  function fitCaptions(){
+    const strip=$('tower').querySelector('.strip'),row=$('tower').querySelector('.equations .sentence');
+    if(!strip||!row)return;
+    const limit=parseFloat(getComputedStyle(row).fontSize)*row.getScreenCTM().a/strip.getScreenCTM().a;
+    for(const text of strip.querySelectorAll('.sentence')){
+      text.style.fontSize=Math.min(+text.getAttribute('font-size'),limit)+'px';
+    }
+  }
+  function quotientPanel(c){
+    const panel=$('tower');
+    panel.hidden=c.map||!prefs.seq||!c.validTower||c.chain.length<2;
+    if(panel.hidden){panel.replaceChildren();return}
+    const previous=panel.querySelector('.strip-scroll')?.scrollLeft||0;
+    const steps=Draw.rows(M,c.chain,true);
+    const kinds=steps.map(extensionKind);
+    const adjective=kinds.every(k=>k==='central')?'central ':kinds.every(Boolean)?'abelian ':'';
+    const target=M.type(M.G,c.chain.at(-1));
+    const title='Building '+m(target)+(steps.length===1?' with '+(adjective==='central '?'a ':'an ')+adjective+'extension':' iteratively with '+adjective+'extensions');
+    panel.innerHTML='<div class="tower-head"><div><h2>'+title+'</h2><p>Follow each quotient up to the next row.'+(prefs.quotients?' Read the diagrams from left to right.':'')+'</p></div>'+
+      '<div class="zoom">'+toggle('quotients',prefs.diagram?'Quotient diagrams':'Quotient lattices',prefs.quotients)+
+      (prefs.quotients?toggle('captions','Captions',prefs.captions)+tool('strip-minus','minus','Shrink quotient diagrams',!S.largeStrip)+tool('strip-plus','plus','Enlarge quotient diagrams',S.largeStrip):'')+'</div></div>'+
+      '<div class="tower-grid"><div class="pane" id="ascending"><div class="asc-place"></div><div class="reading"></div></div>'+
+      (prefs.quotients?'<div class="pane" id="quotient-lattices"><div class="strip-scroll"></div><p>The colored interval above each circled kernel matches the diagram to its left.</p></div>':'')+'</div>';
+    const rows=Draw.rows(M,c.chain,true,c.symbols);
+    const origin=M.type(M.G,c.chain[0]);
+    rows.forEach((row,i)=>{
+      const n=i+1,part=kinds.slice(0,n);
+      const kind=part.every(k=>k==='central')?'central ':part.every(Boolean)?'abelian ':'';
+      row.sentence=[steps[i].terms[1],' is constructible from ',origin,' with '+n+' '+kind+'extension'+(n===1?'':'s')+'.'];
+    });
+    const index=selectedStep(c),eq=Draw.equations(rows,true,index);
+    if(c.build)for(const g of eq.querySelectorAll('[data-row]'))g.classList.toggle('future',+g.dataset.row>=S.n);
+    $('ascending').querySelector('.asc-place').append(eq);
+    const i=c.build?S.n-1:activeRow>=0?activeRow:c.chain.length-2;
+    eq.setAttribute('aria-label',panel.querySelector('h2').textContent);
+    const r=steps[i];
+    $('ascending').querySelector('.reading').innerHTML='<p>'+(r?quotientText(r):'Start with '+m(M.type(M.G,c.chain[0]))+'.')+'</p>';
+    if(!prefs.quotients)return;
+    const strip=Draw.quotientStrip(M,c.chain,{captions:prefs.captions,types:prefs.types,layout:S.layout,diagram:prefs.diagram});
+    const slot=panel.querySelector('.strip-scroll');
+    strip.style.minWidth=(strip.viewBox.baseVal.width*(S.largeStrip?2.4:.89))+'px';
+    if(S.largeStrip)strip.style.maxHeight='none';
+    slot.append(strip);
+    fitCaptions();
+    slot.scrollLeft=previous;
+    for(const cell of strip.querySelectorAll('[data-pair]')){
+      const i=+cell.dataset.pair;
+      if(i<0&&!c.build){
+        for(const key of ['tabindex','role','data-pair'])cell.removeAttribute(key);
+      }else cell.classList.toggle('lit',i===index&&(index>=0||c.build));
+    }
+  }
+  function termButton(H,body,extra=''){
+    return '<button data-term="'+H.id+'" class="term '+extra+'" title="'+plain(name(H))+' · order '+H.members.length+'">'+body+'</button>';
+  }
+  function comparePanel(){
+    return '<div class="pane-head"><h3>Series</h3><span class="caption">Show on lattice</span></div><div class="track-list">'+tracks.map(k=>{
+      const p=M.chains[k],done=S.n>=p.length-1;
+      const desc=done?(k==='derived'?M.solvable?'Derived length '+(p.length-1):'Not solvable':M.nilpotent?'Class '+(p.length-1):'Not nilpotent'):'';
+      return '<section style="--tone:'+ink[k]+'"><div class="track-head"><b>'+labels[k]+'</b>'+toggle('show-'+k,'',S.show.includes(k)).replace('<button','<button aria-label="Show '+labels[k]+'"')+'</div>'+
+        '<div class="terms">'+p.map((H,i)=>termButton(H,term(k,i)+'<span>'+m(H.type)+'</span>',(i>S.n?'future ':'')+(S.focus===H?'matched':''))).join(up(k)?' ⊴ ':' ⊵ ')+'</div>'+
+        '<div class="track-foot"><span>'+desc+'</span>'+btn('open-'+k,'Explore '+icon('next',14),'text-button')+'</div></section>';
+    }).join('')+'</div>';
+  }
+  function ladderPanel(){
+    const H=S.focus||M.one;
+    const U=M.upper(H),L=M.lower(H);
+    const G=m(M.G.type),quot=m(M.G.type+'/N'),center=m(M.type(U,H));
+    const upText=U===H?'The center of '+quot+' is trivial. No larger subgroup gives a central ascent.':
+      U===M.G?'The quotient '+quot+' is abelian, so its center is the entire quotient '+center+'. Its preimage is all of '+G+'.':
+      'The center of '+quot+' is isomorphic to '+center+'. Its preimage in '+G+' is '+named(U)+', the largest possible ascent.';
+    const downText=L===H?'The commutators already generate '+m('N')+'. No proper subgroup of '+m('N')+' gives a central descent.':
+      L===M.one?m('N')+' already lies in the center of '+G+', so we can descend all the way to '+m('1')+'.':
+      'Take '+m('K = '+name(L)+' ≅ '+L.type)+'. This is the smallest normal subgroup of '+G+' for which '+m('N/K')+' lies in the center of '+m(M.G.type+'/K')+'.';
+    const row=(k,to,label,rule,extra)=>{
+      const moves=M.moves(k==='upper'?'up':'down',H),count=moves.length;
+      const list=S.focus&&count?'<details class="move-list"><summary>'+plural(count,k==='upper'?'possible ascent':'possible descent')+'</summary><div>'+
+        moves.map(h=>'<button class="move" data-term="'+h.id+'"><span>'+named(h)+'</span>'+(h===to?'<small>Maximal</small>':'')+'</button>').join('')+'</div></details>':'';
+      return '<section style="--tone:'+ink[k]+'"><h4>'+label+'</h4><div class="formula">'+m(rule)+'</div><p>'+extra+'</p>'+
+        (H===to?'<span class="loop">↻ Stable at '+m(H.type)+'</span>':'<div class="step-links">'+btn('follow-'+k,'Follow to '+m(to.type)+icon('next'),'outline')+
+          list+'</div>')+'</section>';
+    };
+    return '<div class="pane-head"><h3>'+(S.focus?'Selected subgroup':'Start at the bottom')+'</h3>'+btn('focus-'+H.id,m('N = '+name(H)+(H!==M.G&&H!==M.one?' ≅ '+H.type:'')),'outline')+'</div>'+
+      (S.focus?toggle('highlights','Highlight all central steps',prefs.highlights):'')+
+      '<div class="track-list ladders">'+
+      (S.arrows==='lower'?'':row('upper',U,'↑ Maximal central ascent','Z/N = Z(G/N) ≅ '+M.type(U,H),upText))+
+      (S.arrows==='upper'?'':row('lower',L,'↓ Maximal central descent','L = [G,N] ≅ '+L.type,downText))+'</div>';
+  }
+  function explainKernel(){
+    const {chain,rowList}=context(),r=rowList[S.n-1];
+    if(!r)return;
+    const {built,kernel}=M.extension(r.hi,r.lo),{A,D}=built;
+    const word=x=>m(D.word(x,built.settings.notation));
+    const central=built.le(kernel,A.center);
+    const abelian=built.derived(kernel)===built.one;
+    let proof='<p>'+quotientText(r)+'</p>'+
+      '<p>Write '+m('E = '+A.type)+' and let '+m('N ≅ '+kernel.type)+' be the kernel. In this copy of '+m('E')+', the kernel is '+m(D.name(kernel,built.settings))+'.</p>';
+    if(abelian)proof+='<h3>Abelian kernel</h3><p>Every pair of elements in '+m('N')+' commutes, so '+m('[N,N] = 1')+'. This is an abelian extension.</p>';
+    if(central){
+      proof+='<h3>Central kernel</h3><p>Every element in '+m('N')+' also commutes with every element in '+m('E')+'. In fact, '+m('N '+(kernel===A.center?'=':'<')+' Z(E) ≅ '+A.center.type)+'. This is a central extension.</p>';
+    }else{
+      const x=kernel.members.find(x=>!A.center.members.includes(x));
+      const y=A.elements.find(y=>A.mul(x,y)!==A.mul(y,x));
+      proof+='<h3>Why the extension is not central</h3><p>Take '+m('x = ')+word(x)+' in the kernel and '+m('y = ')+word(y)+' in '+m('E')+'. Their products differ.</p>'+
+        '<div class="products">'+m('xy = ')+word(A.mul(x,y))+'<span>≠</span>'+word(A.mul(y,x))+m(' = yx')+'</div>'+
+        '<p>Thus '+m('[E,N] ≠ 1')+'. Commuting within the kernel is a weaker condition than commuting with the whole group.</p>';
+    }
+    proof+='<p>In the original lattice this step goes from '+m('G/H')+' to '+m('G/K')+', with kernel '+m('H/K')+'. The two tests are '+m('[H,H] ≤ K')+' for an abelian extension and '+m('[G,H] ≤ K')+' for a central extension.</p>';
+    dialog('Check the kernel',proof);
+  }
+  function graphPanel(H){
+    const host=$('graph');if(!host)return;
+    if(S.topic==='build'){
+      // The exact sequence is 1 → H/K → G/K → G/H → 1. Draw the new
+      // middle group in its own Small Groups coordinates, including at K=G.
+      const c=context(),K=c.chain[S.n],type=M.type(M.G,K);
+      const {built,kernel}=M.extension(c.chain[Math.max(0,S.n-1)],K);
+      const description=!S.n?'Starting group':prefs.cosets?plural(kernel.index,'coset')+' of '+m(kernel.type):'Kernel '+m(kernel.type)+' highlighted';
+      host.innerHTML='<div class="pane-head"><h3>Cayley graph</h3>'+(S.n?toggle('cosets','Cosets',prefs.cosets):'')+'</div><div class="graph-place"></div><div class="reading"><p>'+m(type)+' · '+description+'</p></div>';
+      const svg=Draw.cayley(built,S.n?kernel:null,prefs.cosets);
+      svg.classList.add('constructed');
+      host.querySelector('.graph-place').append(svg);
+      return;
+    }
+    const selected=H||M.G;
+    host.innerHTML='<div class="pane-head"><h3>Cayley graph</h3>'+toggle('cosets','Cosets',prefs.cosets)+'</div><div class="graph-place"></div><div class="reading"><p>'+(prefs.cosets?(side==='left'?'Left':'Right')+' cosets of ':'Showing ')+named(selected)+'</p></div>';
+    host.querySelector('.graph-place').append(Draw.cayley(M,selected,prefs.cosets));
+  }
+  function diagram(c){
+    const stage=$('stage'),had=$('lat-place'),scroll=had?[had.scrollLeft,had.scrollTop]:[0,0];
+    const anchor=S.focus||c.current||(c.build?c.focus:null)||M.G;
+    const position=[M.A.key,S.kind,anchor.id,S.zoom,prefs.graph,prefs.seq,prefs.diagram,S.layout].join('/');
+    const panel=c.map||prefs.seq;
+    stage.className=(panel?'with-side ':'')+(prefs.graph?'with-graph':'');
+    stage.innerHTML='<div class="pane" id="lattice"><div class="pane-head">'+switcher({'view-lattice':'Lattice','view-diagram':'Diagram'},prefs.diagram?'view-diagram':'view-lattice')+'<div class="zoom">'+btn('types',prefs.types?'Show generators':'Show types','text-button')+
+       tool('minus','minus','Zoom out',S.zoom===1)+tool('plus','plus','Zoom in',S.zoom>=12)+'</div></div>'+
+       '<div class="sub-options">'+toggle('normals','Normal subgroups',prefs.normals)+
+       (prefs.diagram?'':toggle('subClasses','Conjugacy classes',prefs.subClasses))+'</div><div id="lat-place"></div>'+
+       '<div class="legend">'+(c.map?['upper','lower',...(c.t==='compare'?['derived']:[])].map(k=>'<span style="color:'+ink[k]+'">'+(k==='upper'?'↗ Ascent':k==='lower'?'↘ Descent':'↘ Derived')+'</span>').join(''):
+       c.build?(prefs.seq?'Select a row to match the two readings.':'Select a term to inspect the corresponding quotient.'):'<span class="current-key">Current</span>'+(c.choices.length?'<span class="choice-key">Available step</span>':''))+'</div></div>'+
+       (panel?'<div class="pane" id="sequences"></div>':'')+(prefs.graph?'<div class="pane" id="graph"></div>':'');
+    if(prefs.diagram&&M.subs.some(h=>!h.normal)){
+      $('lattice').querySelector('.legend').insertAdjacentHTML('beforeend','<span>Left subscript = class size</span>');
+    }
+    const lat=$('lat-place'),svg=lattice(c);
+    lat.dataset.position=position;
+    lat.append(svg);
+    if(c.map)$('sequences').innerHTML=c.t==='compare'?comparePanel():ladderPanel();
+    else if(panel)sequencePanel(c);
+    if(prefs.graph)graphPanel(c.focus);
+    quotientPanel(c);
+    if(S.zoom>1){
+      // The detailed Small Groups layout can be much wider than the overview.
+      // Size to readable lettering first, then center the new term in the scroll area.
+      const box=svg.viewBox.baseVal;
+      const size=Number(svg.querySelector('[data-sub] text')?.getAttribute('font-size'))||26;
+      const vw=lat.clientWidth-10,vh=lat.clientHeight-10;
+      const scale=Math.max(S.zoom*Math.min(vw/box.width,vh/box.height),Math.min(46,9*S.zoom)/size);
+      svg.style.width=Math.max(vw,box.width*scale)+'px';
+      svg.style.height=Math.max(vh,box.height*scale)+'px';
+      if(had?.dataset.position===position){
+        [lat.scrollLeft,lat.scrollTop]=scroll;
+      }else{
+        const node=svg.querySelector('[data-sub="'+nodeId(anchor)+'"]');
+        const r=node.getBoundingClientRect(),v=lat.getBoundingClientRect();
+        lat.scrollLeft=r.left-v.left+(r.width-v.width)/2;
+        lat.scrollTop=r.top-v.top+(r.height-v.height)/2;
+      }
+    }
+  }
+  function reading(c){
+    const {t,game,complete,blocked,choices,chain,build}=c;
+    let read='',notes='';
+    if(game){
+      if(choices.length)read='<div class="choices"><b>'+plural(choices.length,'choice')+'</b>'+choices.map(H=>
+        '<button class="option" data-pick="'+H.id+'">'+named(H)+'</button>').join('')+'</div>';
+      const track='<div class="trail"><b>Your series</b><span>'+(pinned&&pinned.topic===t?chain.map(H=>m(name(H))).join(' ⊵ '):types(chain))+'</span></div>';
+      read+=track;
+      if(chain.length>1)read+='<div class="trail"><b>Factors</b><span>'+factors(chain).map((f,i)=>'<span style="color:'+Draw.colors[i]+'">'+m(f)+'</span>').join(' , &nbsp;')+'</span></div>';
+      if((t==='composition'||t==='chief')&&complete&&chain.length>1)read+=btn('pin','Keep & try another','outline');
+      if(pinned&&pinned.topic===t){
+        read+='<div class="kept"><b>Kept series</b><span>'+pinned.path.map(H=>m(name(H))).join(' ⊵ ')+'</span><b>Factors</b><span>'+pinned.factors.map(m).join(', ')+'</span>'+btn('unpin','Clear','text-button')+'</div>';
+        if(complete)read+='<p>'+(pathLabel(pinned.path)===pathLabel(chain)?'You found the same chain. Try changing a choice.':'Different chains, the same factors up to order and isomorphism.')+'</p>';
+      }
+      const fact={composition:'Maximal normal means there is no larger proper subgroup normal in the current group. The step can cross several lattice edges.',
+        chief:'Every term must be normal in the original group. A chief factor need not be simple.',
+        abelian:'An abelian descent puts an abelian group on the right of the sequence. To build with abelian kernels, use successive quotients along the derived series.',
+        central:'A central step puts the factor in the center of a quotient of the original group. The commutator uses all of '+m('G')+'.'}[t];
+      notes='<p>'+fact+'</p>';
+      const rebuild=complete&&chain.length>1&&c.validTower&&chain.slice(1).every((K,i)=>M.le(M.derived(chain[i]),K));
+      if(rebuild)read+=btn('rebuild','Build from this series','primary');
+      if(t==='composition'||t==='chief')notes+=btn('other-game',t==='composition'?'Try a chief series':'Try a composition series','outline');
+      else if(!rebuild)notes+=btn('build-this','See the extensions','outline');
+      if(blocked)notes+=btn('tab-compare','Compare series','outline');
+    }else if(build){
+      const a=S.from==='derived',good=a?M.solvable:M.nilpotent;
+      const residue=S.from==='upper'?M.type(M.G,chain[0]):chain.at(-1).type;
+      const current=M.type(M.G,chain[S.n]);
+      read='<div class="trail"><b>Construction</b><span>'+chain.map((H,i)=>btn('step-'+i,m(M.type(M.G,H)),i===S.n?'now':i>S.n?'future':'')).join(' → ')+'</span></div>';
+      if(!good)read+='<p class="caution">'+(S.from==='upper'?'The remaining quotient '+m(residue)+' has trivial center. This route would have to start there instead of at 1.':'The series stabilizes at '+m(residue)+'. The construction reaches only '+m(M.type(M.G,chain.at(-1)))+', a quotient of '+m('G')+'.')+'</p>';
+      else read+='<p>'+m(current)+' '+(S.n?'has been built with '+S.n+' '+(a?'abelian':'central')+' extension'+(S.n===1?'':'s')+'.':'is the starting group.')+'</p>';
+      if(S.n)read+=btn('kernel','Check kernel','outline');
+      notes=(!prefs.seq&&c.rowList.length?'<div><h3>Read the extensions in order</h3>'+c.rowList.slice().reverse().map(r=>'<p>'+quotientText(r)+'</p>').join('')+'</div>':'')+
+        (S.custom?btn('return-series','Trace your series','outline'):btn('open-'+S.from,'Trace the series','outline'));
+    }else if(t==='compare'){
+      const H=S.focus;
+      read=H?'<div class="trail"><b>Selected</b>'+named(H)+'<span>'+tracks.flatMap(k=>M.chains[k].flatMap((h,i)=>h===H?[term(k,i)]:[])).join(' · ')+'</span>'+btn('all','Clear','text-button')+'</div>':
+        '<p>'+m(M.G.type)+(M.solvable?' is solvable':' is not solvable')+(M.nilpotent?' and nilpotent.':M.solvable?' but not nilpotent.':' and is not nilpotent.')+'</p>';
+      if(M.nilpotent){
+        const n=M.chains.upper.length-1;
+        notes='<div><h3>Crooked ladder theorem</h3><p>At class '+n+', the two central series have equal length. Match opposite ends to see the inclusions.</p><div class="relations">'+M.chains.lower.map((H,i)=>termButton(H,m('L_'+i+(H===M.chains.upper[n-i]?' = ':' < ')+'Z_'+(n-i)))).join('')+'</div></div>';
+      }else notes='<p>The two central series can stabilize after different numbers of steps. Neither reaches the opposite end.</p>';
+      notes+=btn('tab-ladders','Chutes & ladders','outline');
+    }else{
+      read='<div class="trail"><b>Inspect</b><select id="normal-pick" aria-label="Inspect a normal subgroup"><option value="">All normal subgroups</option>'+M.normals.map(H=>'<option value="'+H.id+'" '+(S.focus===H?'selected':'')+'>'+plain(name(H))+' · '+plain(H.type)+'</option>').join('')+'</select></div>';
+      notes='<p>For normal subgroups '+m('N ≤ H')+', a central step in either direction is possible exactly when '+m('[G,H] ≤ N')+'. Equivalently, '+m('H/N ≤ Z(G/N)')+'.</p>'+btn('tab-compare','Compare series','outline');
+    }
+    $('readout').innerHTML='<p id="feedback" role="status" '+(notice?'':'hidden')+'>'+notice+'</p>'+read;
+    $('notes').innerHTML=notes;
+  }
+  function render(){
+    const c=context();
+    controls(c);instruction(c);diagram(c);reading(c);
+    save();
+  }
+  function feedback(text){
+    notice=text;
+    $('feedback').hidden=!text;$('feedback').innerHTML=text;
+  }
+  function choose(H){
+    const c=context();
+    if(c.t==='ladders'||c.t==='compare'){
+      if(c.t==='ladders'&&!H.normal){feedback('This subgroup is not normal in '+m('G')+'. The central steps are defined at normal subgroups.');return}
+      S.focus=S.focus===H?null:H;
+    }else if(c.build){
+      const i=c.chain.indexOf(H);
+      if(i<0){feedback('This subgroup is outside the selected series. Choose a term in the construction below.');return}
+      S.n=i;
+    }else if(c.choices.includes(H)){
+      S.path.push(H);S.redo=[];
+    }else{
+      const K=c.current;
+      let message;
+      if(c.complete||c.blocked)message='Use Undo or Reset to try another path.';
+      else if(H===K)message='You are here. Choose a green subgroup for a strict step.';
+      else if(!(c.ascending?M.le(K,H):M.le(H,K)))message='The next term must lie '+(c.ascending?'above':'below')+' the current subgroup.';
+      else if(c.t==='composition')message=M.normal(H,K)?'There is an intermediate proper normal subgroup. The quotient would not be simple.':'This subgroup is not normal in the current group.';
+      else if(c.t==='chief')message=H.normal?'Another subgroup normal in G lies strictly between these terms.':'This subgroup is not normal in the original group.';
+      else if(c.t==='abelian')message=M.le(M.derived(K),H)?'This abelian descent is not maximal. Turn off Maximal only to take it.':'This subgroup does not contain the commutator subgroup.';
+      else if(!H.normal)message='A central step requires a subgroup normal in G.';
+      else if(M.moves(c.ascending?'up':'down',K).includes(H))message='This central step is not maximal. Turn off Maximal only to take it.';
+      else message='This factor is not central in the required quotient.';
+      feedback(message);return;
+    }
+    render();
+  }
+  function reset(){S.path=[modeStart(S.kind)];S.redo=[];S.n=0;S.focus=null}
+  function next(){
+    if(!isGame()){if(S.n<S.limit)S.n++;return S.n===S.limit}
+    const H=S.path.at(-1),options=M.moves(S.kind,H);
+    if(!options.length)return true;
+    const preferred=S.redo.pop()||({abelian:M.derived,down:M.lower,up:M.upper}[S.kind]?.(H));
+    const K=options.includes(preferred)?preferred:options[0];
+    S.path.push(K);
+    return M.moves(S.kind,K).length===0;
+  }
+  function replay(){
+    if(timer){stop();render();return}
+    if(isGame()&&!M.moves(S.kind,S.path.at(-1)).length){
+      S.redo=S.path.slice(1).reverse();S.path=S.path.slice(0,1);
+    }else if(!isGame()&&S.n===S.limit)reset();
+    timer=setInterval(()=>{
+      hover=null;activeRow=-1;
+      if(next())stop();
+      render();
+    },1450);
+    render();
+  }
+  const optionChecked=k=>k==='index'||k==='order'?!prefs[k]:prefs[k];
+  function settings(){
+    const layouts=Series.groupGeometry.latticeLayouts(M.A.key);
+    dialog('Display options','<div class="settings">'+
+      [['types','Label subgroups by type'],['fade','Fade the part of the lattice left behind'],['index','Hide index'],['order','Hide order'],['symbols','Symbolic labels in exact sequences']].map(([k,label])=>toggle(k,label,optionChecked(k))).join('')+
+      (layouts.length>1?'<label>Layout <select id="layout">'+layouts.map(l=>'<option value="'+l+'" '+(S.layout===l?'selected':'')+'>'+l+'</option>').join('')+'</select></label>':'')+'</div>'+
+      '<p>Symbolic labels use primes for the derived series, '+m('Z_i')+' and '+m('L_i')+' for the two central series, and indexed terms for other chains.</p>'+btn('close','Done','primary'));
+  }
+  function exportFile(tex){
+    const svgs=[...$('paper').querySelectorAll('svg.figure')];
+    const run=index=>{
+      const svg=svgs[index],name=M.A.key+'-'+S.kind+'-'+(svg?svg.closest('.pane').id:'all');
+      if(tex){viewTikZ(svg,name);return}
+      const link=document.createElement('a');
+      const frame=AnimationExport.snapshot(index<0?svgs:[svg]);
+      const body='<svg xmlns="http://www.w3.org/2000/svg" width="'+frame.w+'" height="'+frame.h+'" viewBox="0 0 '+frame.w+' '+frame.h+'"><style><![CDATA['+animationStyles+' svg:root{background:transparent}]]></style>'+frame.body+'</svg>';
+      link.href=URL.createObjectURL(new Blob([body],{type:'image/svg+xml'}));
+      link.download=name+'.svg';link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    };
+    if(svgs.length===1){run(0);return}
+    dialog(tex?'View TeX':'Download SVG','<div id="file-options">'+(tex?'':btn('file-all','All diagrams','outline'))+svgs.map((svg,i)=>btn('file-'+i,svg.getAttribute('aria-label'),'outline')).join('')+'</div>');
+    $('file-options').onclick=e=>{
+      const b=e.target.closest('button');
+      if(!b)return;
+      $('dialog').close();run(b.dataset.do==='file-all'?-1:+b.dataset.do.slice(5));
+    };
+  }
+  function movie(){
+    stop();
+    const prior=S,frames=[];
+    hover=null;activeRow=-1;
+    try{
+      S={...S,redo:S.path.slice(1).reverse(),path:S.path.slice(0,1),n:0,focus:null,zoom:1};
+      const ladder=S.topic==='ladders';
+      const steps=ladder?2:isGame()?prior.path.length-1:S.limit;
+      for(let i=0;i<=M.A.size+2;i++){
+        if(ladder){S.arrows=['lower','upper','both'][i];S.focus=prior.focus}
+        const c=context();
+        diagram(c);
+        frames.push(AnimationExport.snapshot($('paper').querySelectorAll('svg.figure'),$('paper').querySelectorAll('.track-list .terms,.track-list .track-head b,.reading p')));
+        if(i>=steps&&(steps||!c.game||!c.choices.length))break;
+        next();
+      }
+    }finally{S=prior;render()}
+    return {name:M.A.key+'-'+S.kind,duration:Math.max(1,frames.length-1)*1300,frame:t=>frames[Math.round(t*(frames.length-1))]};
+  }
+  async function copy(){
+    const link=location.href;
+    try{await navigator.clipboard.writeText(link);feedback('Link copied.')}
+    catch{dialog('Copy link','<input class="copy" aria-label="Link to this view" readonly>');const el=$('dialog').querySelector('input');el.value=link;el.select()}
+  }
+  function switchMode(kind,extra={}){
+    start(M.A.key,kind,new URLSearchParams(extra));
+  }
+  function action(act){
+    if(act==='play'){replay();return}
+    stop();hover=null;notice='';activeRow=-1;
+    if(act==='close'){$('dialog').close();return}
+    if(act==='help'){help();return}
+    if(act==='groups'){dialog('Groups',directory(),true);fillList($('dialog'));$('dialog').querySelector('input').focus();return}
+    if(act==='family'||act==='order'&&(!$('dialog').open||$('dialog').querySelector('.directory-head'))){
+      sort=act;fillList($('dialog').open?$('dialog'):$('directory'));return;
+    }
+    if(act==='side'){
+      dialog('Multiplication convention','<p>Choose how to read paths on Cayley graphs.</p>'+switcher({'side-right':'Left to right','side-left':'Right to left'},'side-'+side));return
+    }
+    const [key,arg]=act.split('-');
+    if(key==='side'){
+      $('dialog').close();side=arg;
+      try{localStorage.setItem('group-extensions.side',side)}catch{}
+      if(S)start(M.A.key,S.kind,new URLSearchParams(serial().split('?')[1]));else home();return
+    }
+    if(key==='tab'){
+      const kind=modes[arg][0];
+      if(S&&arg===S.topic)return;
+      navigate(S?M.A.key:starters[arg],kind);return
+    }
+    if(!S)return;
+    if(key==='view')prefs.diagram=arg==='diagram';
+    if(key==='mode'){
+      if(S.topic==='central'&&tracks.includes(S.kind))switchMode(arg==='up'?'upper':'lower');
+      else if(arg!==S.kind)switchMode(arg);
+      return;
+    }
+    if(key==='from'){switchMode('build',{from:arg});return}
+    if(key==='open'){switchMode(arg,{path:pathLabel(M.chains[arg])});return}
+    if(key==='show'){
+      if(S.show.includes(arg)&&S.show.length===1){feedback('Keep at least one series visible.');return}
+      S.show=S.show.includes(arg)?S.show.filter(k=>k!==arg):S.show.concat(arg);
+    }
+    if(key==='step')S.n=+arg;
+    if(key==='arrow')S.arrows=arg;
+    if(key==='focus')S.focus=byId(arg);
+    if(key==='follow')S.focus=M[arg](S.focus||M.one);
+    if(key==='file')return;
+    if(Object.hasOwn(prefs,act)){
+      prefs[act]=!prefs[act];
+      if($('dialog').open)$('dialog').querySelector('[data-do="'+act+'"]').setAttribute('aria-checked',optionChecked(act));
+    }
+    switch(act){
+      case 'maximal':{
+        const nextKind=({up:'upper',upper:'up',down:'lower',lower:'down',abelian:'derived',derived:'abelian'})[S.kind];
+        const oldLength=S.path.length;
+        switchMode(nextKind,{path:pathLabel(S.path)});
+        if(S.path.length<oldLength)feedback('Returned to the last term reached entirely by maximal steps.');
+        return;
+      }
+      case 'other-game':switchMode(S.topic==='composition'?'chiefUp':'composition');return;
+      case 'rebuild':{
+        const chain=context().chain;
+        const central=chain.slice(1).every((K,i)=>M.le(M.lower(chain[i]),K));
+        switchMode('build',{from:S.topic!=='abelian'&&central?'lower':'derived',series:pathLabel(chain),n:0});return;
+      }
+      case 'return-series':switchMode(S.from==='derived'?'abelian':'down',{path:pathLabel(S.custom)});return;
+      case 'build-this':switchMode('build',{from:S.topic==='abelian'?'derived':up(S.kind)?'upper':'lower'});return;
+      case 'all':S.focus=null;break;
+      case 'next':next();break;
+      case 'undo':if(isGame()&&S.path.length>1)S.redo.push(S.path.pop());else if(!isGame())S.n=Math.max(0,S.n-1);break;
+      case 'pin':{const {chain,t}=context();pinned={path:chain.slice(),factors:factors(chain),topic:t};reset();break}
+      case 'unpin':pinned=null;break;
+      case 'reset':reset();break;
+      case 'strip-plus':case 'strip-minus':{
+        S.largeStrip=act==='strip-plus';
+        quotientPanel(context());
+        return;
+      }
+      case 'plus':S.zoom=Math.min(12,S.zoom*1.6);break;
+      case 'minus':S.zoom=Math.max(1,S.zoom/1.6);break;
+      case 'expand':document.body.classList.toggle('expanded');break;
+      case 'tex':case 'svg':exportFile(act==='tex');return;
+      case 'settings':settings();return;
+      case 'kernel':explainKernel();return;
+      case 'copy':copy();return;
+    }
+    render();
+  }
+  function preview(H){
+    if(hover===H)return;
+    hover=H;
+    const c=context();
+    document.querySelectorAll('#lattice [data-sub],.option').forEach(g=>g.classList.toggle('proposal',!!H&&(g.dataset.sub===nodeId(H)||g.dataset.pick===H.id)));
+    if(prefs.seq&&c.game){
+      const clear=activeRow>=0;
+      activeRow=-1;
+      sequencePanel(c);
+      if(clear)quotientPanel(c);
+      for(const node of $('lattice').querySelectorAll('.linked'))node.classList.remove('linked');
+    }
+    if(prefs.graph&&!c.build)graphPanel(H||c.focus);
+  }
+  function markRow(index){
+    activeRow=index;
+    const c=context(),row=c.rows.find(r=>r.i===index);
+    if(!row||row.proposed)return;
+    for(const g of $('paper').querySelectorAll('[data-row],[data-pair]')){
+      g.classList.toggle('lit',+(g.dataset.row??g.dataset.pair)===index);
+    }
+    for(const g of $('lattice').querySelectorAll('[data-sub]'))g.classList.toggle('linked',[nodeId(row.hi),nodeId(row.lo)].includes(g.dataset.sub));
+    for(const [id,tower] of [['sequences',false],['ascending',true]]){
+      const host=$(id);
+      if(!host)continue;
+      const real=Draw.rows(M,[row.hi,row.lo],tower)[0];
+      host.querySelector('.reading p').innerHTML=quotientText({...real,color:row.color});
+    }
+    const cell=$('tower').querySelector('.quotient-cell.lit');
+    if(cell){
+      const slot=cell.closest('.strip-scroll'),box=slot.getBoundingClientRect(),r=cell.getBoundingClientRect();
+      if(r.left<box.left||r.right>box.right)slot.scrollLeft+=r.left-box.left+(r.width-box.width)/2;
+    }
+    if(prefs.graph&&!c.build)graphPanel(row.lo);
+  }
+  document.addEventListener('click',e=>{
+    const target=e.target.closest('[data-do],[data-sub],[data-term],[data-pick],[data-row],[data-pair],a[href^="#"]');
+    if(!target||target.closest('.thumb'))return;
+    if(target.matches('a')){
+      if($('dialog').open)$('dialog').close();
+      if(target.hash===location.hash){e.preventDefault();route()}
+      return;
+    }
+    if(target.dataset.do){
+      const running=!!timer;
+      action(target.dataset.do);
+      if(running&&!timer&&S&&$('controls').querySelector('[data-do="play"]')?.textContent==='Pause')controls(context());
+      return;
+    }
+    if(!S)return;
+    stop();notice='';hover=null;activeRow=-1;
+    if(target.dataset.row!==undefined||target.dataset.pair!==undefined){
+      const c=context(),i=+(target.dataset.row??target.dataset.pair);
+      if(target.classList.contains('proposed'))choose(c.proposal);
+      else if(i<0){
+        if(c.build)S.n=0;
+        render();
+      }else{
+        if(c.build){S.n=i+1;render()}
+        markRow(i);
+      }
+    }else if(target.dataset.sub&&prefs.diagram){
+      const legal=context().choices.filter(h=>h.rep===target.dataset.sub);
+      if(legal.length>1){
+        dialog('Choose a subgroup','<p>'+plural(legal.length,'available subgroup')+' in this conjugacy class.</p><div class="choices">'+
+          legal.map(h=>'<button class="option" data-pick="'+h.id+'">'+named(h)+'</button>').join('')+'</div>');
+      }else choose(byId(target.dataset.member));
+    }else{
+      if(target.closest('#dialog'))$('dialog').close();
+      choose(byId(target.dataset.pick||target.dataset.sub||target.dataset.term));
+    }
+  });
+  for(const event of ['pointerover','focusin','pointerout','focusout'])document.addEventListener(event,e=>{
+    if(!S||timer||e.pointerType==='touch'||!e.target.closest)return;
+    const item=e.target.closest('#explorer [data-pick],#explorer [data-sub],#explorer [data-term]');
+    if(!item||item.contains(e.relatedTarget))return;
+    const entering=event==='pointerover'||event==='focusin';
+    preview(entering?byId(item.dataset.pick||item.dataset.member||item.dataset.sub||item.dataset.term):null);
+  });
+  document.addEventListener('input',e=>{
+    if(e.target.type==='search')fillList(e.target.closest('dialog,#directory'));
+  });
+  document.addEventListener('change',e=>{
+    if(e.target.id==='normal-pick'){S.focus=byId(e.target.value);render()}
+    if(e.target.id==='layout'){S.layout=e.target.value;render()}
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&document.body.classList.contains('expanded')&&!document.querySelector('dialog[open]'))action('expand');
+    if(['Enter',' '].includes(e.key)&&e.target.matches('g[role="button"]')){
+      e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+      if(!$('explorer').hidden&&!$('dialog').open)$('explorer').querySelector('.eligible,[data-do="reset"]:enabled')?.focus();
+    }
+  });
+  $('dialog').addEventListener('click',e=>{if(e.target===$('dialog'))$('dialog').close()});
+  window.addEventListener('hashchange',route);
+  route();
+  const refreshAlignment=()=>{
+    if(S&&!$('tower').hidden)fitCaptions();
+    if(S&&prefs.seq&&!context().map)showDescent(context());
+  };
+  matchMedia('(max-width:760px)').addEventListener('change',()=>{
+    if(S&&!$('tower').hidden)quotientPanel(context());
+  });
+  new ResizeObserver(refreshAlignment).observe($('stage'));
+  window.addEventListener('resize',refreshAlignment);
+  document.fonts.ready.then(()=>{
+    if(S&&prefs.seq&&!context().map){sequencePanel(context());quotientPanel(context())}
+  });
+})();
