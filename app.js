@@ -151,7 +151,7 @@
     nilpotent:['Nilpotent groups',e=>e.nilpotent],
     nonnilpotent:['Non-nilpotent groups',e=>!e.nilpotent]
   };
-  let groupFilter='all',browseView='names',visualSort='rich',nameSort='family';
+  let nonabelianOnly=false,groupFilter='all',browseView='names',visualSort='rich',nameSort='family';
   const filters={derivedLength:'',nilpotencyClass:''};
   function metricSelect(field,label){
     const values=[...new Set(Series.entries.map(e=>e[field]).filter(Number.isInteger))].sort((a,b)=>a-b);
@@ -198,6 +198,7 @@
       switcher({names:'Names',lattices:'Lattices',diagrams:'Diagrams'},browseView)+switcher({family:'By family',order:'By order',rich:'Most subgroups',classes:'Most classes'},sort)+
       '<div class="browse-filters"><select class="group-filter" aria-label="Filter groups by property">'+options+'</select>'+
       metricSelect('derivedLength','Derived length')+metricSelect('nilpotencyClass','Nilpotency class')+
+      toggle('nonabelian-only','Nonabelian only',nonabelianOnly)+
       btn('clear-filters','Clear filters','text-button')+'<small role="status"></small></div></div><div class="group-list"></div>';
   }
   function fillList(host){
@@ -205,8 +206,9 @@
     head.querySelector('.group-filter').value=groupFilter;
     head.querySelectorAll('[data-metric]').forEach(el=>el.value=filters[el.dataset.metric]);
     head.querySelectorAll('.switch button').forEach(b=>b.setAttribute('aria-pressed',[sort,browseView].includes(b.dataset.do)));
-    head.querySelector('[data-do=clear-filters]').hidden=groupFilter==='all'&&!Object.values(filters).some(Boolean);
-    const matches=Series.entries.filter(e=>groupFilters[groupFilter][1](e)&&Object.entries(filters).every(([k,v])=>!v||e[k]===Number(v)));
+    head.querySelector('[data-do=nonabelian-only]').setAttribute('aria-checked',String(nonabelianOnly));
+    head.querySelector('[data-do=clear-filters]').hidden=!nonabelianOnly&&groupFilter==='all'&&!Object.values(filters).some(Boolean);
+    const matches=Series.entries.filter(e=>(!nonabelianOnly||!e.solvable||e.derivedLength>1)&&groupFilters[groupFilter][1](e)&&Object.entries(filters).every(([k,v])=>!v||e[k]===Number(v)));
     head.querySelector('[role=status]').textContent=plural(matches.length,'group')+(visual?' · Filled dots are normal subgroups':'');
     const metric={rich:'subgroupCount',classes:'classCount'}[sort];
     if(metric)matches.sort((a,b)=>b[metric]-a[metric]);
@@ -617,7 +619,6 @@
         '<span class="series-total">('+count+') '+icon('down',14)+'</span></summary>'+
         breakdown+'</details><div>'+sample+'</div></div>'+showFactors;
     }
-    const seriesRow=(label,chain,up=false,tone='')=>example(label,chain.map(H=>H.type),up?' ⊴ ':' ⊵ ','',tone);
     const pivot=M.normals.find(H=>M.upper(H)!==H&&M.lower(H)!==H)
       ||M.normals.find(H=>M.upper(H)!==H||M.lower(H)!==H)||M.G;
     const centralAction=(key,direction)=>btn('from-'+key,'<span>Use '+direction+'<span class="central-word"> central</span> series</span>','route-choice');
@@ -625,15 +626,17 @@
     const ownCentral='<div class="own-central" role="group" aria-label="Try your own central series">'+
       '<span>Try your own central series</span><div class="trace-pair">'+
       action('try-up','Start at the bottom')+action('try-down','Start at the top')+'</div></div>';
-    const stableRow=(kind,label)=>{
+    const seriesRow=(kind,label)=>{
       const chain=M.chains[kind];
-      return example(label,chain.map(H=>H.type),kind==='upper'?' ⊴ ':' ⊵ ',' = '+m(chain.at(-1).type),'row-'+kind);
+      const up=kind==='upper',last=chain.at(-1);
+      const suffix=last===(up?M.G:M.one)?'':' = '+m(last.type);
+      return example(label,chain.map(H=>H.type),up?' ⊴ ':' ⊵ ',suffix,'row-'+kind);
     };
     const failure=(kind,property,word)=>{
       const central=kind==='lower';
       const rows=central?
-        stableRow('upper','Ascending central series')+stableRow('lower','Descending central series'):
-        stableRow('derived','Derived series');
+        seriesRow('upper','Ascending central series')+seriesRow('lower','Descending central series'):
+        seriesRow('derived','Derived series');
       const traces=central?
         '<div class="trace-pair">'+action('try-upper','<span>Trace ascending<span class="trace-detail"> series</span></span>')+action('try-lower','<span>Trace descending<span class="trace-detail"> series</span></span>')+'</div>'+ownCentral:
         action('try-derived','Trace the derived series')+action('try-abelian','Try your own abelian series');
@@ -651,7 +654,9 @@
     }
     $('construction-menu').innerHTML='<div id="overview-details"><div id="overview-figures"></div></div>'+
       (M.G===M.one?'<p>The starting group is already the goal. No extensions are needed.</p>':
-      '<h2>Choose a series or build '+G+' from '+one+' via iterated extensions.</h2>')+'<div class="route-grid">'+
+      '<h2>Choose a series or build '+G+' from '+one+' via iterated extensions.</h2>')+
+      '<div class="overview-theorems"><p>'+characterization('abelian')+'</p><p>'+characterization('central')+'</p></div>'+
+      '<div class="route-grid">'+
       card('composition','Composition series','Climb down the subgroup lattice of '+G+' by choosing a <b>maximal normal subgroup</b> of the current group at each step. Each quotient is simple.',
         seriesSummary('composition'),action('sample-composition','Show a composition series')+action('try-composition','Construct your own'))+
       card('chief','Chief series','Climb up the subgroup lattice of '+G+' from '+one+'. At each step, choose a <b>minimal normal subgroup</b> of the current quotient and lift it back to '+G+'.',
@@ -668,10 +673,9 @@
         example('Maximal central descent',['L = [G,N]'],'','','row-lower'),
         action('exploreLadders-'+pivot.id,'Explore the diagram'))+
       card('compare','Compare series',comparison,
-        seriesRow('Ascending central series',M.chains.upper,true,'row-upper')+
-        seriesRow('Descending central series',M.chains.lower,false,'row-lower')+
-        seriesRow('Derived series',M.chains.derived,false,'row-derived'),action('tab-compare','Compare all three series'))+'</div>'+
-      '<div class="route-theorems"><p>'+characterization('abelian')+'</p><p>'+characterization('central')+'</p></div>';
+        seriesRow('upper','Ascending central series')+
+        seriesRow('lower','Descending central series')+
+        seriesRow('derived','Derived series'),action('tab-compare','Compare all three series'))+'</div>';
     for(const card of $('construction-menu').querySelectorAll('.route-card')){
       card.querySelector('.route-title').dataset.do=card.querySelector('.route-links button').dataset.do;
     }
@@ -1259,7 +1263,9 @@
       sort=act;if(browseView==='names')nameSort=act;else visualSort=act;refreshDirectories();return;
     }
     if(['names','lattices','diagrams'].includes(act)){browseView=act;sort=act==='names'?nameSort:visualSort;refreshDirectories();return}
+    if(act==='nonabelian-only'){nonabelianOnly=!nonabelianOnly;refreshDirectories();return}
     if(act==='clear-filters'){
+      nonabelianOnly=false;
       groupFilter='all';filters.derivedLength=filters.nilpotencyClass='';refreshDirectories();return;
     }
     if(act==='side'){

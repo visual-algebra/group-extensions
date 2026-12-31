@@ -732,3 +732,9 @@ body.expanded{overflow:hidden}
 
 #notes .route-theorems p+p{margin-top:7px}
 @media(max-width:540px){.directory-head .switch:has([data-do=classes]){grid-template-columns:1fr 1fr}.browse-preview small{font-size:11px}}
+.overview-theorems{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#construction-menu .overview-theorems p{margin:0;padding:12px 16px;border-radius:10px;background:#edf9e9;color:var(--ink);text-wrap:pretty}
+#construction-menu .overview-theorems p+p{background:#eff5ff}
+#construction-menu .overview-theorems b{color:#226425}
+#construction-menu .overview-theorems p+p b{color:#153fa2}
+@media(max-width:800px){.overview-theorems{grid-template-columns:1fr;gap:8px}}
