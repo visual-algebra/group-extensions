@@ -491,7 +491,7 @@
     const action=(key,label)=>btn(key,label+icon('next',15),'route-choice');
     const example=(label,items,sep=' → ',suffix='',tone='')=>
       '<div class="route-example '+tone+'"><small>'+label+'</small><div>'+items.map(x=>m(x)).join(sep)+suffix+'</div></div>';
-    const card=(kind,title,body,sample,links)=>'<section class="route-card moves-'+kind+'"><div class="concept-head">'+miniature(M.A.key,kind)+'<h3>'+title+'</h3></div><p>'+body+'</p>'+sample+'<div class="route-links">'+links+'</div></section>';
+    const card=(kind,title,body,sample,links)=>'<section class="route-card moves-'+kind+'"><div class="concept-head">'+miniature(M.A.key,kind)+'<h3><button class="route-title">'+title+'</button></h3></div><p>'+body+'</p>'+sample+'<div class="route-links">'+links+'</div></section>';
     function seriesSummary(kind){
       const {name,count,breakdown,invariant,sample}=seriesInfo(kind);
       const list=factors(exampleSeries(kind));
@@ -541,6 +541,9 @@
         seriesRow('Descending central series',M.chains.lower,false,'row-lower')+
         seriesRow('Derived series',M.chains.derived,false,'row-derived'),action('tab-compare','Compare all three series'))+'</div>'+
       '<div class="route-theorems"><p>A finite group is <b>solvable</b> if and only if it can be built from '+one+' by iterated <b>abelian extensions</b>.</p><p>A finite group is <b>nilpotent</b> if and only if it can be built from '+one+' by iterated <b>central extensions</b>.</p></div>';
+    for(const card of $('construction-menu').querySelectorAll('.route-card')){
+      card.querySelector('.route-title').dataset.do=card.querySelector('.route-links button').dataset.do;
+    }
     overviewFigures();
   }
   function controls(c){

@@ -672,3 +672,5 @@ body.expanded{overflow:hidden}
 .series-summary li{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 0;border-block-start:1px solid color-mix(in srgb,currentColor 18%,transparent)}
 .series-summary li b{white-space:nowrap;font-size:13px}
 .route-grid:has(.series-summary details[open]) .route-card:nth-child(-n+3){align-self:start}
+.route-title{font:inherit;letter-spacing:inherit;color:inherit;text-align:left;white-space:normal;padding:0}
+.route-title:hover,.route-title:focus-visible{color:var(--deep);text-decoration:underline;text-underline-offset:4px;background:transparent}
