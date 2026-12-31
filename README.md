@@ -4,16 +4,16 @@ An interactive companion to Chapter 6 of Matthew Macauley’s *Visual Algebra*. 
 
 ## Guided examples
 
-On Home, expand **More** in any of the six concept cards for 24 examples in four sets of six. The thumbnails use the selected series and the actual subgroup data. Browser Back restores the open sets and reading position.
+On Home, expand **More** in any of the six concept cards for 24 examples per card, with 30 in Chutes & ladders and 32 in Central. The thumbnails use the selected series and the actual subgroup data. Browser Back restores the open sets and reading position.
 
 ## Collections
 
-Use **Groups → Additional groups → Diagrams** to browse by diagram. The full catalog has 427 groups, including all 137 from Small Group Explorer. **Nonabelian only** leaves 80 original and 194 additional groups. The three collection counts reflect the current filters and view. **Lattices** omits diagram-only groups and links to the diagram view.
+Use **Groups → Additional groups → Diagrams** to browse by diagram. The full catalog has 430 groups, including all 137 from Small Group Explorer. **Nonabelian only** leaves 80 original and 197 additional groups. The three collection counts reflect the current filters and view. **Lattices** omits diagram-only groups and links to the diagram view.
 
 - Compare the 501 subgroups of A₆ in 22 classes with the 1,058,074 subgroups of PSL₂(ℤ₁₇₃) in 20 classes.
 - Try **Derived length = 5** for AGL₂(𝔽₃), or **Nilpotency class = 7** for Q₂₅₆.
 - 109 additional groups have individual lattices. The others open directly as diagrams. D₁₇ through D₃₂, SD₃₂, SA₃₂, Dic₂₂, Dic₂₄ and Dic₂₆ also have Cayley graphs. Other additional groups use subgroup IDs to distinguish choices.
-- Use the four-corner expand button next to View TeX for a larger view. Press Escape to return. Browser Back restores the group chooser, its filters and scroll position. Use Undo inside the lattice to reverse a subgroup choice. For a review of all 399 additional drawings, run `node test/catalog-review.cjs` and open `test/artifacts/catalog-review.html`.
+- Use the four-corner expand button next to View TeX for a larger view. Press Escape to return. Browser Back restores the group chooser, its filters and scroll position. Use Undo inside the lattice to reverse a subgroup choice. For a review of all 402 additional drawings, run `node test/catalog-review.cjs` and open `test/artifacts/catalog-review.html`.
 
 ## Four starting points
 
@@ -44,7 +44,7 @@ The activities follow the November 5, 2026 book draft, especially §§6.4–6.6,
 
 The original 137 groups and both multiplication conventions come from Small Groups. The generated layouts.js contains the original algebra, catalog, geometry, polyhedra and drawing modules in an isolated scope. The snapshot exposes the original math typesetter to the exact-sequence renderer. The original Small Groups files are never edited.
 
-- catalog-build.cjs constructs 289 catalog groups from explicit operations. It enumerates the subgroups by generating sets and conjugation, checks normalizers, computes commutators and centers, and identifies sections. The result in catalog-data.js ships with the offline app. Regenerate it with `node catalog-build.cjs` before the portable build when group definitions change.
+- catalog-build.cjs constructs 292 catalog groups from explicit operations. It enumerates the subgroups by generating sets and conjugation, checks normalizers, computes commutators and centers, and identifies sections. The result in catalog-data.js ships with the offline app. Regenerate it with `node catalog-build.cjs` before the portable build when group definitions change.
 - catalog.js loads the data. For the large simple group PSL₂(ℤ₁₇₃) it uses the class diagram and multiplicities from the Chapter 6 exercise labeled `fig6:PSL(2,173)`. Only the trivial and whole group are subnormal, so no enumeration of the million individual subgroups is required.
 - catalog-layout.js places the new diagrams. catalog-positions.json and named layouts use the representative order from catalog-data.js. Check the visual review sheet after changing the enumeration.
 - series.js computes moves, stable series, quotient types and kernel identifications.

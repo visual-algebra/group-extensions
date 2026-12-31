@@ -765,3 +765,17 @@ body.expanded{overflow:hidden}
 #landing .extra-groups h4{color:var(--soft);margin:16px 0 2px;padding:8px 0 4px;border-top:1px solid var(--line)}
 #landing .route-grid:has(details[open]) .route-card{align-self:start}
 #landing .example-set .starter{border:0;border-radius:8px}
+#related{position:relative;color:var(--deep);font-size:14px;font-weight:540}
+#related summary{display:flex;gap:5px;align-items:center;cursor:pointer;padding:9px 8px;white-space:nowrap;border-radius:8px}
+#related summary::-webkit-details-marker{display:none}
+#related[open] summary,#related summary:hover,#related a:hover{background:var(--mint)}
+#related[open] .icon{transform:rotate(180deg)}
+#related>div{position:absolute;right:0;top:calc(100% + 5px);z-index:12;width:226px;padding:6px;border:1px solid var(--border);background:white;border-radius:12px;box-shadow:0 6px 22px #102c3820}
+#related a{display:flex;justify-content:space-between;align-items:center;padding:11px;border-radius:7px;color:var(--deep);text-decoration:none}
+.open-explorer a{color:var(--teal);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:1260px){.top{flex-wrap:wrap;padding-block:9px;gap:8px 14px}}
+@media(max-width:1150px){#related{font-size:13px}}
+@media(max-width:540px){#related{font-size:12px;margin-left:auto}#related summary{padding:7px 5px}}
+#related strong{display:block;padding:6px 11px 4px;color:var(--soft);font-size:13px;font-weight:550}
+#related strong .math{font-size:17px;color:var(--ink)}
+#related a+strong{border-top:1px solid var(--line);padding-top:10px;margin-top:4px}

@@ -129,9 +129,9 @@ function product(B,C){
 }
 const products={
   C2:['D8','Q16','SD8','SA8','DQ8','V4rtC4','C4rtC4','D4xC2','Q8xC2','SL23','C3rtC8','C3rtD4','Dic12','A4xC2'],
-  C3:['D8','Q16','SD8','SA8','DQ8','V4rtC4','C4rtC4','D4xC2','Q8xC2','A4xC2','S4','SL23','Heis3','C9rtC3'],
-  C4:['Q8','D4','Dic6','A4','D3','SL23','S4'],C8:['D3'],D3:['D3','Q8','D4','A4','Dic6'],
-  C5:['D3','Q8','D4','A4','Dic6','D8','Q16'],C7:['Q8','D4','D3','A4'],C11:['D3','Q8','D4'],C13:['D3']
+  C3:['A5','D8','Q16','SD8','SA8','DQ8','V4rtC4','C4rtC4','D4xC2','Q8xC2','A4xC2','S4','SL23','Heis3','C9rtC3'],
+  C4:['Q8','D4','Dic6','A4','D3','SL23','S4'],C8:['D3'],D3:['A5','D3','Q8','D4','A4','Dic6'],
+  C5:['D3','Q8','D4','A4','Dic6','D8','Q16'],C7:['A5','Q8','D4','D3','A4'],C11:['D3','Q8','D4'],C13:['D3']
 };
 for(const [right,lefts] of Object.entries(products))for(const left of lefts){
   const B=Series.group(left),C=Series.group(right);
@@ -248,6 +248,10 @@ function classify(A,H,K){
   if(found)return found.type;
   const hist={};for(const n of q.orders)hist[n]=(hist[n]||0)+1;
   return '?'+q.orders.length+' '+JSON.stringify(hist);
+}
+for(const a of ['A4','D5','D3','V4','C5','C3','C2'])for(const b of ['C7','C3','D3','C2']){
+ const x=Series.group(a),y=Series.group(b);
+ register({type:x.type+' × '+y.type,...product(x,y)});
 }
 const results=[],unknown=new Set();
 for(const spec of list){

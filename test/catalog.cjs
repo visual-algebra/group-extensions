@@ -1,9 +1,9 @@
 const S=require('../catalog'),assert=require('node:assert/strict');
 const added=S.entries.filter(e=>e.additional);
-assert.equal(S.entries.length,427);
+assert.equal(S.entries.length,430);
 assert.deepEqual(S.entries.filter(e=>e.family==='Heisenberg groups').map(e=>e.size),[27,125,343]);
 assert.ok(!S.catalog.get('Heis3').additional);
-assert.equal(added.length,290);
+assert.equal(added.length,293);
 assert.equal(S.catalog.size,S.entries.length);
 assert.equal(added.filter(e=>!e.diagramOnly).length,109);
 assert.equal(S.catalog.get('PSL2_173').subgroupCount,1058074);

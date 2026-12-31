@@ -65,15 +65,15 @@ fs.mkdirSync(out,{recursive:true});
       assert.ok(offsets.every(d=>Math.abs(d)<1),offsets.join(', '));
       await goto('');
       assert.equal(await count('#topics:visible'),0);
-      assert.equal(await count('#landing [data-group]'),427);
-      assert.equal(await count('#landing .additional-group'),290);
-      assert.equal(await count('#landing .additional-group .catalog-mark'),181);
+      assert.equal(await count('#landing [data-group]'),430);
+      assert.equal(await count('#landing .additional-group'),293);
+      assert.equal(await count('#landing .additional-group .catalog-mark'),184);
       assert.equal(await count('#landing .catalog-mark:text-is("+")'),0);
       const collection=k=>loc('#directory [data-do='+k+']').click();
       await collection('nonabelian-only');
       assert.match(await text('#directory [data-do=original]'),/\(80\)/);
       await collection('additional');
-      assert.equal(await count('#landing [data-group]'),194);
+      assert.equal(await count('#landing [data-group]'),197);
       await collection('diagrams');
       await collection('classes');
       assert.equal(await loc('#directory [data-group]').first().getAttribute('data-group'),'D4xC4');
@@ -127,21 +127,23 @@ fs.mkdirSync(out,{recursive:true});
         const more=loc('details[data-series='+kind+']');
         await more.locator('summary').click();
         await more.locator('.example-set svg.lattice').last().waitFor();
-        assert.equal(await more.locator('svg.lattice:has(.series-term)').count(),24);
+        const total=kind==='up'?32:kind==='ladders'?30:24;
+        assert.equal(await more.locator('svg.lattice:has(.series-term)').count(),total);
         const ids=await more.locator('..').locator('.starter').evaluateAll(links=>links.map(a=>a.hash.slice(1).split('/')[0]));
-        assert.equal(new Set(ids).size,26);
+        assert.equal(new Set(ids).size,total+2);
         if(['ladders','compare'].includes(kind)){
           const models=ids.slice(2).map(id=>require('../catalog').model(id));
           const match=({chains:{upper,lower}})=>upper.length===lower.length&&upper.every((h,i)=>h===lower.at(-1-i));
           assert.ok(models.filter(m=>m.nilpotent&&!match(m)).length>=14);
           assert.ok(models.filter(match).length>=3);
-          assert.ok(models.some(m=>!m.nilpotent));
+          assert.ok(models.slice(-6).every(m=>!m.nilpotent));
+          if(kind==='ladders')assert.ok(models.slice(-12,-6).every(match));
         }
         if(kind==='composition')assert.equal(ids[2],'Q8rtC9');
         for(const id of ids){
           seenExamples.set(id,1+(seenExamples.get(id)||0));
           assert.ok(seenExamples.get(id)<=2,id);
-          if(kind==='chiefUp'&&id!=='A5xC2'){
+          if(kind==='chiefUp'&&id!=='PSL2_8'){
             const model=require('../catalog').model(id);
             function length(k){let n=0,H=model.G;while(H!==model.one){H=model.moves(k,H)[0];n++}return n}
             assert.ok(length('chief')<length('composition'),id);
@@ -149,7 +151,7 @@ fs.mkdirSync(out,{recursive:true});
         }
         await more.locator('summary').click();
       }
-      assert.equal(await count('#landing .extra-groups svg.lattice'),144);
+      assert.equal(await count('#landing .extra-groups svg.lattice'),158);
       for(const [property,total] of Object.entries({solvable:133,nilpotent:87,nonnilpotent:50,nonsolvable:4})){
         await loc('#directory select.group-filter').selectOption(property);
         assert.equal(await count('#directory [data-group]'),total);

@@ -151,6 +151,23 @@
     const url=href(key,kind,extra);
     if(location.hash===url)route();else location.hash=url;
   }
+  const relatedLink=(slug,label,route='')=>'<a href="https://visual-algebra.github.io/'+slug+'/'+route+'" target="_blank" rel="noopener noreferrer" aria-label="'+label+' (opens in a new window)">'+label+' <span aria-hidden="true">↗</span></a>';
+  const explorerLink=relatedLink('small-groups','Small Group Explorer');
+  function relatedApps(){
+    const key=S&&!M.A.additional?M.A.key:null;
+    const groupLinks=[],homes=[];
+    function add(slug,label,route){
+      if(key&&route)groupLinks.push(relatedLink(slug,label,'#'+route));
+      else homes.push(relatedLink(slug,label));
+    }
+    add('small-groups','Small Group Explorer',key+(side==='left'?'/rtl':''));
+    add('example-actions','Group Action Explorer',key&&(!M.solvable||M.chains.derived.length>2)&&key+'/subgroups'+(side==='left'?'/left':''));
+    add('split-exact','Split Exact Sequences',key&&M.normals.length>2&&'extensions/'+key);
+    const label=groupLinks.length?'This group in…':'Related apps';
+    const heading=groupLinks.length?'<strong>Explore '+m(M.G.type)+' in</strong>':'';
+    return '<details id="related"><summary>'+label+icon('down',15)+'</summary><div>'+heading+groupLinks.join('')+
+      (homes.length&&S?'<strong>App home pages</strong>':'')+homes.join('')+'</div></details>';
+  }
   function header(){
     $('group-head').hidden=!S;
     $('group-head').innerHTML=S?groupHeading():'';
@@ -159,7 +176,8 @@
     $('tools').innerHTML='<a class="back-home" href="#home">'+icon('home')+'Home</a>'+
       btn('groups',icon('groups')+'Groups','outline')+
       btn('side',(side==='right'?'Left-to-right':'Right-to-left')+icon('down',15),'outline','aria-haspopup="dialog" title="How to read products"')+
-      btn('help',icon('help')+'How to use','quiet');
+      btn('help',icon('help')+'How to use','quiet')+
+      relatedApps();
   }
   const groupFilters={
     all:['All groups',()=>true],
@@ -215,7 +233,7 @@
       '<option value="'+key+'"'+(key===groupFilter?' selected':'')+'>'+(key==='all'?'Any property':label)+'</option>').join('');
     return '<div class="directory-head"><h2>Explore a group</h2>'+
       switcher({names:'Names',lattices:'Lattices',diagrams:'Diagrams'},browseView)+switcher({family:'By family',order:'By order',rich:'Most subgroups',classes:'Most classes'},sort)+
-      '<div class="collection-row"><b>Collection</b>'+switcher(collections,collection)+'</div>'+
+      '<div class="collection-row"><b>Collection</b>'+switcher(collections,collection)+'<span class="open-explorer">Open '+explorerLink+'</span></div>'+
       '<div class="browse-filters"><select class="group-filter" aria-label="Filter groups by property">'+options+'</select>'+
       metricSelect('derivedLength','Derived length')+metricSelect('nilpotencyClass','Nilpotency class')+
       toggle('nonabelian-only','Nonabelian only',nonabelianOnly)+
@@ -464,7 +482,7 @@
         ['DQ8','Find a path through the quaternion group.'],
         ['W4','Start with the abelian base of the wreath product.'],
         ['Eplus','How can 909 different chains all have the same five factors?'],
-        ['Q8rtC27','Where can the factors of order three occur?'],
+        ['Q8rtC27','Which descents can have index three?'],
         ['Q8rtC81','Try a descent through a cyclic subgroup of order 36.']
       ]],
       ['Nonabelian simple factors',[
@@ -479,35 +497,35 @@
     chiefUp:[
       ['Factors that cannot be refined normally',[
         ['A4','Why are the three subgroups of order two unavailable?'],
-        ['S4','Find the first chief factor, then identify the quotient of order six.'],
+        ['S4','Find the minimal normal subgroup, then identify the quotient of order six.'],
         ['V4rtC9','Start at order three or four. Where does the Klein four-group appear?'],
         ['Q8rtC9','Which two composition steps merge into one chief step?'],
-        ['GL23','Find a Klein four factor above the center.'],
+        ['GL23','Which subgroup gives a Klein four quotient when you divide by the center?'],
         ['2O','Compare the chief factors with those of the general linear group above.']
       ]],
       ['Choosing a minimal normal subgroup',[
         ['A4xC2','Start with the center, then try the Klein four-group first.'],
-        ['A4xC3','How many paths start with the factor of order four?'],
-        ['A4xC4','Can the order-four factor come between the two order-two factors?'],
-        ['A4xC5','At which steps can the factor of order five occur?'],
-        ['A4xC7','Try postponing the factor of order seven until the last step.'],
+        ['A4xC3','How many paths start at the trivial subgroup and climb first to a subgroup of order four?'],
+        ['A4xC4','Can an ascent of index four come between two ascents of index two?'],
+        ['A4xC5','At which steps can the quotient of successive subgroups have order five?'],
+        ['A4xC7','Can you save the ascent of index seven for last?'],
         ['A4xC2xC2','Find the three different first steps of order two.']
       ]],
       ['Interleaving factors in a product',[
-        ['S4xC2','Can you take the two order-two factors consecutively?'],
-        ['S4xC3','Distinguish the two factors of order three by their origins.'],
+        ['S4xC2','Can you take two consecutive steps of index two?'],
+        ['S4xC3','Of the two steps of index three, which one adds the central subgroup of order three?'],
         ['SL23xC2','Which central subgroup leaves the binary tetrahedral group as quotient?'],
         ['SL23xC3','Find a path through the entire center of order six.'],
-        ['A4xD3','Can the first two chief factors have orders three and four?'],
-        ['A4xC2xC3','Try two of the 20 paths and compare the factor orders.']
+        ['A4xD3','Can you climb first to a subgroup of order three, then to one of order twelve?'],
+        ['A4xC2xC3','Try two of the 20 paths and compare the successive indices.']
       ]],
       ['Longer series and a contrast',[
-        ['V4rtC27','How early can the Klein four factor appear?'],
-        ['V4rtC81','Find all four positions for the factor of order four.'],
-        ['Q8rtC27','Which order-two step must precede the Klein four factor?'],
+        ['V4rtC27','How early can the quotient of successive terms be a Klein four-group?'],
+        ['V4rtC81','Find all four positions for the ascent of index four.'],
+        ['Q8rtC27','Which step of index two must precede the Klein four quotient?'],
         ['Q8rtC81','There are ten paths. What must all ten have in common?'],
         ['AGL23','Seven composition factors become five. Find both factors that split.'],
-        ['A5xC2','A contrast. Why are both chief series already composition series?']
+        ['PSL2_8','A contrast. Why is the whole group the first minimal normal subgroup?']
       ]]
     ],
     abelian:[
@@ -515,7 +533,7 @@
         ['D3','Build the triangle group from the quotient of order two.'],
         ['D6','Compare the quotient by the rotations with the abelianization.'],
         ['Dic6','Compare its abelianization with that of the dihedral group of order 12.'],
-        ['D9','Can one abelian step account for both factors of order three?'],
+        ['D9','Can one abelian descent replace two descents of index three?'],
         ['D3xV4','Identify the elementary abelian quotient of order eight.'],
         ['D3xD3','Find the kernel of order nine and the quotient of order four.']
       ]],
@@ -528,20 +546,20 @@
         ['C7rtC27','Compare the center of order nine with the derived subgroup.']
       ]],
       ['More than two derived steps',[
-        ['S4xC2','Where does the extra central factor enter the construction?'],
+        ['S4xC2','When does the central subgroup of order two enter the construction?'],
         ['S4xC3','Compare the first quotient with that of the symmetric group.'],
         ['SL23xC2','Follow the quaternion subgroup down to its center.'],
         ['GL23','Trace the four successive abelian kernels.'],
         ['2O','Compare the derived series with the general linear group of order 48.'],
         ['AGL23','Build a solvable group of derived length five.']
       ]],
-      ['When the construction stops',[
-        ['S5','What can you still build before the nonabelian simple factor intervenes?'],
-        ['A5','Why is even the first strict abelian descent impossible?'],
-        ['2I','The center has order two. Is there also a quotient of order two?'],
-        ['SL27','Why doesn’t the central kernel make the group solvable?'],
-        ['PSL2_7','Look for a nontrivial abelian quotient of this simple group.'],
-        ['A6','Try your own abelian descent. Which normal kernels are available?']
+      ['Stalled derived series',[
+        ['A5xC2','Build the quotient of order two. Why can’t you extend it by the remaining kernel?'],
+        ['S5','Same order, same derived subgroup, same quotient. Does the extension split as a direct product?'],
+        ['A5xC3','Which quotient can you build before the series stalls at the alternating group?'],
+        ['A5xC7','Try a larger cyclic direct factor. Does the derived subgroup change?'],
+        ['A5xD3','Build the triangle group in two steps. What prevents a third abelian extension?'],
+        ['2I','A contrast. The center has order two, but is there even a first strict descent?']
       ]]
     ],
     up:[
@@ -569,26 +587,36 @@
         ['Eminus','What stays the same when a quaternion group replaces one dihedral group?'],
         ['WV','Compare the kernel here with that of the cyclic wreath product.']
       ]],
-      ['Long climbs and stalled series',[
+      ['Long climbs',[
         ['Q16','Trace the successive centers in a quaternion group.'],
         ['SD16','Compare the ascending and descending terms at order eight.'],
         ['Q64','Build the group in five central extensions.'],
         ['Q256','Follow all seven steps in the subgroup diagram.'],
+        ['D32','Compare the five steps with those of the quaternion group of order 64.'],
+        ['SD64','Identify the six successive quotients in this semidihedral group.']
+      ]],
+      ['Stalled central series',[
         ['D12','The center grows twice. Why does the climb stop at order four?'],
-        ['C3rtC8','Start at each end. Can either central series reach the opposite end?']
+        ['C3rtC8','Start at each end. Can either central series reach the opposite end?'],
+        ['D48','Follow four strict steps from each end. Why don’t the paths meet?'],
+        ['Dic24','Find the last strict ascent to order eight and the last descent to order three.'],
+        ['C7rtC27','Compare the center of order nine with the stable term of order seven.'],
+        ['A5xC3','Which direct factor survives each central series?'],
+        ['A5xD3','Why can you descend once but never climb above the trivial subgroup?'],
+        ['PSL2_11','Neither series moves. What do the center and commutator subgroup tell you?']
       ]]
     ],
     ladders:[
       ['Where the arrows part ways',[
         ['SA8','Follow blue from the bottom and red from the top. Which jump is longer?'],
         ['C4rtC4','Start at the Klein four center. Where does its red arrow end?'],
-        ['D4xC2','Start at the extra central factor. Does one blue arrow reach the top?'],
+        ['D4xC2','Start at '+m('1 × C_2')+'. Does one blue arrow reach the top?'],
         ['C8rt5C4','Find the eight-element center with a single blue arrow.'],
         ['SA16','Compare the jump to the center with the jump down to order two.'],
         ['C9rt4C9','Start at the center of order nine. Can you reach both ends in one move each?']
       ]],
       ['Try starting in the middle',[
-        ['Q8xC3','Start at the factor of order three. Why does the blue arrow stop at order six?'],
+        ['Q8xC3','Start at the subgroup of order three. Why does the blue arrow stop at order six?'],
         ['D4xC5','Start at the order-five subgroup and follow both colors.'],
         ['SA8xC3','Which subgroups send a red arrow straight to the bottom?'],
         ['Q8xC7','Compare the blue arrows out of the subgroups of orders two and seven.'],
@@ -600,16 +628,24 @@
         ['SD8xC2','Trace the red arrows through orders four and two. Reverse course at order two.'],
         ['Q16xC3','Climb through orders six and twelve. Does the descent retrace either step?'],
         ['D8xC3','Start at the center. How many blue arrows are still needed?'],
-        ['SD8xC3','Follow red down from the top. Where did the factor of order three go?'],
+        ['SD8xC3','Follow red down from the top. Which descent first loses the subgroup of order three?'],
         ['D8xC5','Find the ladder through orders ten and twenty. Then follow the chutes.']
       ]],
-      ['Retraced paths and loops',[
+      ['Coinciding ascending and descending central series',[
         ['D8','Follow the central series up, then retrace it in red.'],
         ['Heis5','Why do both colors lead to the same subgroup of order five from opposite ends?'],
+        ['C25rtC5','Compare the two groups of order 125. Where do the arrows from opposite ends meet?'],
+        ['WV','Find the Klein four-group that is both the center and the commutator subgroup.'],
         ['Q32','Count the blue steps. Can you reverse every one in red?'],
+        ['D64','Trace six ascents. Which subgroup lies halfway along both paths?']
+      ]],
+      ['Non-nilpotent groups',[
+        ['D3','Why does the blue arrow at the bottom loop back immediately?'],
+        ['C7rtC9','Start from opposite ends. Which path stops at order three and which at order seven?'],
         ['Dic12','Find the blue loop at order four and the red loop at order three.'],
         ['C3rtD4','Follow blue to a Klein four-group. Why can’t you climb higher?'],
-        ['D24','Trace three jumps from each end. Where do the arrows loop?']
+        ['D24','Trace three jumps from each end. Where do the arrows loop?'],
+        ['A5xC7','Why do the two paths stop at the two direct factors?']
       ]]
     ],
     compare:[
@@ -622,7 +658,7 @@
         ['C16rt5C4','All three intermediate terms have order four. Check whether they coincide.']
       ]],
       ['A larger center than commutator subgroup',[
-        ['D4xC3','Why does the factor of order three appear in the center but disappear on descent?'],
+        ['D4xC3','Why does the center contain the subgroup of order three while the derived subgroup does not?'],
         ['Q8xC5','Compare a center of order ten with a derived subgroup of order two.'],
         ['SA8xC2','Which two series agree despite the eight-element center?'],
         ['C16rt9C4','Compare the order of the center with the index of the derived subgroup.'],
@@ -637,7 +673,7 @@
         ['SD32','The central paths coincide. How many of their terms does the derived series skip?'],
         ['Q128','Compare six central steps with just two derived steps.']
       ]],
-      ['Where the series stabilize',[
+      ['Non-nilpotent groups',[
         ['D3xC4','Compare the stable terms of orders four and three. Which series reaches the bottom?'],
         ['A4xC2','Why does the derived series leave the Klein four-group while the red path stays there?'],
         ['D3xV4','Compare the Klein four center with the cyclic center in the first example.'],
@@ -1699,7 +1735,11 @@
     }
     if(showGraph()&&!c.build)graphPanel(row.lo);
   }
+  document.addEventListener('focusin',e=>{
+    if(!e.target.closest('#related'))$('related').open=false;
+  });
   document.addEventListener('click',e=>{
+    if(!e.target.closest('#related summary'))$('related').open=false;
     const target=e.target.closest('[data-do],[data-sub],[data-term],[data-pick],[data-row],[data-pair],a[href^="#"]');
     if(!target||target.closest('.thumb'))return;
     if(target.matches('a')){
@@ -1787,6 +1827,9 @@
     if(e.target.id==='layout'){S.layout=e.target.value;render()}
   });
   document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&$('related').open){
+      $('related').open=false;$('related').querySelector('summary').focus();return;
+    }
     if(e.key==='Escape'&&document.body.classList.contains('expanded')&&!document.querySelector('dialog[open]'))action('expand');
     if(['Enter',' '].includes(e.key)&&e.target.matches('g[role="button"]')){
       e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));
