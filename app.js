@@ -221,8 +221,7 @@
         const h=model.A.byId[id];
         dots+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+(h.normal?'#168473':'white')+'" stroke="#23575a" stroke-width="'+Math.min(r*.4,unit*1.3)+'"/>';
       }
-      target.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" aria-hidden="true"><path d="'+lines+'" fill="none" stroke="#80979e" stroke-width="'+unit*(points.size>80?.65:1.35)+'"/>'+dots+'</svg>'+
-        '<small>'+plural(Series.catalog.get(key).subgroupCount,'subgroup')+' · '+Series.catalog.get(key).classCount+(model.subs.length===1?' class':' classes')+'</small>';
+      target.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 '+width+' '+height+'" aria-hidden="true"><path d="'+lines+'" fill="none" stroke="#80979e" stroke-width="'+unit*(points.size>80?.65:1.35)+'"/>'+dots+'</svg>');
     }
   },{rootMargin:'200px'});
   function refreshDirectories(){
@@ -259,14 +258,34 @@
       (!omitted?'':browseView==='lattices'?btn('diagrams','See '+plural(omitted,'diagram-only group')+' →','text-button'):'<span><b>◇</b> Diagram only · one node per conjugacy class</span>');
     head.querySelector('[role=status]').textContent=plural(matches.length,'group');
     const metric={rich:'subgroupCount',classes:'classCount'}[sort];
-    if(metric)matches.sort((a,b)=>b[metric]-a[metric]);
+    const number=n=>n.toLocaleString('en-US');
+    const ranks=new Map();
+    if(sort==='order')matches.sort((a,b)=>a.size-b.size||([32,48].includes(a.size)?a.gap-b.gap:0));
+    if(metric){
+      matches.sort((a,b)=>b[metric]-a[metric]);
+      let rank=1;
+      matches.forEach((e,i)=>{
+        if(i&&matches[i-1][metric]!==e[metric])rank=i+1;
+        ranks.set(e.key,rank);
+      });
+      const first=Series.entries.reduce((a,b)=>b[metric]>a[metric]?b:a);
+      if(browseView==='diagrams'&&matches[0]?.[metric]!==first[metric]){
+        note.insertAdjacentHTML('beforeend','<span>Filters exclude '+m(first.type)+' ('+number(first[metric])+(sort==='rich'?' subgroups':' classes')+').</span>');
+      }
+    }
+    const preview=e=>'<span class="browse-preview" data-preview="'+browseView+'"><small>'+
+      number(e.subgroupCount)+(e.subgroupCount===1?' subgroup':' subgroups')+' · '+
+      number(e.classCount)+(e.classCount===1?' class':' classes')+'</small></span>';
     const families=new Set(['Cyclic','Abelian','Dihedral groups','Dicyclic groups','Other named groups','Other direct products','Other semidirect products']);
     for(const e of matches)families.add(e.family);
     const keys=metric?[sort==='rich'?'Most subgroups':'Most conjugacy classes of subgroups']:
       sort==='family'?[...families]:[...new Set(matches.map(e=>e.size))];
-    const link=e=>'<a '+(e.additional?'class="additional-group" ':'')+'data-group="'+e.key+'"'+(M?.A.key===e.key&&S?' aria-current="true"':'')+' href="'+href(e.key,'build',visual?{diagram:+(browseView==='diagrams')}:{})+'" title="'+(e.title||plain(e.type))+' · Order '+e.size+(e.additional?' · Not in Small Group Explorer':'')+(e.diagramOnly?' · Diagram only':'')+'">'+
-      (visual?'<span class="browse-preview" data-preview="'+browseView+'"></span>':'')+
-      m(e.key==='D3'?'D_3 ≅ S_3':e.key==='2I'?'2I ≅ SL_2(ℤ_5)':e.type)+(metric&&!visual?'<small>'+e[metric]+'</small>':sort!=='order'&&(visual||e.family!=='Cyclic')?'<small>'+(visual?'Order ':'')+e.size+'</small>':'')+
+    const catalogNumber=e=>[32,48].includes(e.size)&&e.gap?' ['+e.size+', '+e.gap+']':'';
+    const link=e=>'<a '+(e.additional?'class="additional-group" ':'')+'data-group="'+e.key+'"'+(M?.A.key===e.key&&S?' aria-current="true"':'')+' href="'+href(e.key,'build',visual?{diagram:+(browseView==='diagrams')}:{})+'" title="'+(e.title||plain(e.type))+catalogNumber(e)+' · Order '+e.size+(e.additional?' · Not in Small Group Explorer':'')+(e.diagramOnly?' · Diagram only':'')+'">'+
+      (visual&&metric?'<span class="browse-rank">#'+ranks.get(e.key)+'</span>':'')+
+      (visual?preview(e):'')+
+      m(e.key==='D3'?'D_3 ≅ S_3':e.key==='2I'?'2I ≅ SL_2(ℤ_5)':e.type)+(catalogNumber(e)?'<small title="SmallGroups ID">'+catalogNumber(e)+'</small>':'')+
+      (metric&&!visual?'<small>'+number(e[metric])+'</small>':!catalogNumber(e)&&sort!=='order'&&(visual||e.family!=='Cyclic')?'<small>'+(visual?'Order ':'')+number(e.size)+'</small>':'')+
       (e.diagramOnly?'<span class="catalog-mark" aria-hidden="true">◇</span>':'')+
       (e.additional?'<span class="collection-description">Not in Small Group Explorer'+(e.diagramOnly?', diagram only':'')+'</span>':'')+'</a>';
     list.querySelectorAll('[data-preview]').forEach(el=>previewObserver.unobserve(el));
@@ -742,7 +761,7 @@
       <p>In <b>Central</b>, Reset restarts the series. Switch on Ascents or Descents to overlay maximal steps. Current only shows arrows from the current term. In <b>Chutes &amp; ladders</b>, Clear selection preserves the direction switches. Reset restores both directions. Select a normal subgroup. Blue shading marks every central ascent and red shading marks every central descent. The arrows mark the largest upward jump and the largest downward jump. Expand the count of possible steps and hover over a subgroup to locate it. Select it to follow that step. Turn off <b>Highlight all central steps</b> to keep just the arrows.</p>
       <h3>Read the sequences</h3><p>Each row ${m('1 → N ↪ E ↠ Q → 1')} says that ${m('E')} is an extension of ${m('Q')} by ${m('N')}. Beside the lattice, read down through the kernels. Each kernel becomes the middle group in the row below. When the chain reaches 1, the final row is trivial.</p>
       <p>When every term is normal in ${m('G')}, a second diagram below reads up through successive quotients. Each quotient becomes the middle group one row higher. Each highlighted interval above a circled kernel reproduces the preceding lattice. Select a row or a quotient lattice to match the two readings.</p>
-      <p>After choosing a construction in <b>Overview</b>, reset to the starting group and add a kernel at each step. Choose <b>Check kernel</b> to test whether it is central. The optional Cayley graph shows that kernel inside the newly constructed group. Switch on Cosets to see which vertices project to each element of the previous group. In <b>Compare series</b>, the labels ${m('Z_i')}, ${m('L_i')} and the primes on ${m('G')} follow Chapter 6 of <i>Visual Algebra</i>. A loop marks a stable term.</p>
+      <p>After choosing a construction in <b>Overview</b>, reset to the starting group and add a kernel at each step. Choose <b>Check kernel</b> to test whether it is central. The optional Cayley graph shows that kernel inside the newly constructed group. Switch on <b>Cosets</b> to see which vertices project to each element of the previous group. When tracing a series, hover over a subgroup to see its cosets in the full group. A subgroup can be normal in the preceding term without being normal in the full group. In <b>Compare series</b>, the labels ${m('Z_i')}, ${m('L_i')} and the primes on ${m('G')} follow Chapter 6 of <i>Visual Algebra</i>. A loop marks a stable term.</p>
       <h3>Share a view</h3><p>Copy a link, save an SVG, or use View TeX for editable TikZ. Export previews a replay and saves a GIF or, where supported, an MP4. On large lattices use the zoom buttons and scroll to inspect individual subgroups.</p>`);
   }
   function isGame(){return !!S&&modes[S.topic]&&!!labels[S.kind]}
@@ -792,6 +811,7 @@
   function groupHeading(){
     const property=(holds,text)=>'<span class="badge'+(holds?'':' warn')+'">'+text+'</span>';
     return '<div class="pair">'+btn('groups','Explore '+groupName()+icon('down',16),'group-select','title="Choose a group"')+
+      ([32,48].includes(M.A.size)?'<span class="group-description" title="SmallGroups ID">['+M.A.size+', '+Series.catalog.get(M.A.key).gap+']</span>':'')+
       (M.A.title?'<span class="group-description">'+M.A.title+'</span>':'')+'</div>'+
       '<div class="pair"><span class="badge">Order '+M.A.size+'</span>'+
       property(M.solvable,M.solvable?'Solvable · derived length '+(M.chains.derived.length-1):'Not solvable')+
@@ -834,6 +854,29 @@
   const hasGraph=()=>!M.A.additional||!!M.A.sites;
   const showGraph=()=>hasGraph()&&prefs.graph;
   const viewChoice=()=>M.A.diagramOnly?'<h3>Subgroup diagram</h3>':switcher({'view-lattice':'Lattice','view-diagram':'Diagram'},prefs.diagram?'view-diagram':'view-lattice');
+  // A wide diagram should scroll horizontally before its labels shrink.
+  // Keep the entire vertical axis visible to align the sequence panel.
+  function fitDiagram(container,svg,anchor,overview){
+    if(!M.A.additional||hasGraph()||S.zoom>1&&!overview)return;
+    const box=svg.viewBox.baseVal;
+    const width=container.clientWidth-(overview?14:10);
+    const minScale=(overview?16:14)/32;
+    if(width<=0)return;
+    const wide=width<minScale*box.width;
+    const scale=Math.min(overview ? .67 : .61,Math.max(width/box.width,wide&&!S.fitAll?minScale:0));
+    const height=Math.max(overview?310:350,Math.ceil(box.height*scale)+16);
+    if(overview)container.style.height=height+'px';
+    else $('stage').style.setProperty('--height',height+'px');
+    if(!wide)return;
+    const panel=container.closest('.pane');
+    panel.querySelector(overview?'[data-do=diagram-tex]':'.sub-options').insertAdjacentHTML(overview?'beforebegin':'beforeend',
+      btn('fit-diagram',S.fitAll?'Enlarge labels':'Fit diagram','text-button','aria-pressed="'+!!S.fitAll+'"'));
+    if(!S.fitAll){
+      svg.style.width=Math.ceil(box.width*scale)+'px';
+      const node=svg.querySelector('[data-group-id="'+nodeId(anchor)+'"]');
+      container.scrollLeft=(node?.getScreenCTM().e||0)-container.getBoundingClientRect().left-container.clientWidth/2;
+    }
+  }
   function overviewFigures(){
     const host=$('overview-figures');
     host.classList.toggle('lattice-only',hideOverviewGraph||!hasGraph());
@@ -854,6 +897,7 @@
     }
     const image=host.querySelector('#overview-lattice .overview-image');
     image.append(svg);
+    fitDiagram(image,svg,M.G,true);
     inspectOverview(null);
   }
   function inspectOverview(H){
@@ -973,7 +1017,6 @@
     const {kind,t,game,build}=c;
 
     let options='';
-    if(t==='composition')options='<span class="caption">Simple descents</span>';
     if(t==='chief')options=switcher({'mode-chiefUp':'↑ Ascend','mode-chief':'↓ Descend'},'mode-'+kind);
     if(t==='central')options=switcher({'mode-up':'↑ Ascend','mode-down':'↓ Descend'},'mode-'+(up(kind)?'up':'down'));
     if(t==='central'||t==='abelian')options+=toggle('maximal','Maximal only',tracks.includes(kind));
@@ -988,12 +1031,12 @@
       (t==='compare'&&S.focus?clear:'')+restart(first&&!S.focus)+(game?'':tool('undo','undo','Previous step',first))+
       btn('play',icon(timer?'pause':'play',15)+(timer?'Pause':end?'Replay':'Play'),'outline',!game&&!S.limit||game&&end&&first?'disabled':'')+
       btn('next',icon('forward',15)+'Step','primary',end?'disabled':'');
-    $('controls').innerHTML=(options?'<div class="maps">'+options+'</div>':'')+'<div class="actions">'+playback+'</div>';
-    $('bar').innerHTML='<div class="options">'+(c.map?'':toggle('seq','Exact sequences',prefs.seq))+
+    $('controls').querySelector('.actions').innerHTML=playback;
+    $('bar').innerHTML=(options?'<div class="maps">'+options+'</div>':'')+'<div class="options">'+(c.map?'':toggle('seq','Exact sequences',prefs.seq))+
       (hasGraph()?toggle('graph','Cayley graph',prefs.graph):'')+btn('settings',icon('more')+'Display','quiet')+'</div>'+
-      '<div class="actions" id="exports">'+btn('tex','View TeX','view-tikz')+tool('svg','download','Download SVG')+tool('copy','link','Copy link to this view')+
-      tool('expand',document.body.classList.contains('expanded')?'shrink':'expand','Toggle full screen')+'</div>';
+      '<div class="actions" id="exports">'+btn('tex','View TeX','view-tikz')+tool('svg','download','Download SVG')+tool('copy','link','Copy link to this view')+'</div>';
     if(t==='ladders'||(game?(S.path.length>1||c.choices.length):S.limit))AnimationExport.bind($('exports'),movie);
+    $('bar').insertAdjacentHTML('beforeend',tool('expand',document.body.classList.contains('expanded')?'shrink':'expand','Toggle full screen'));
   }
   function instruction(c){
     const {kind,t,current:H,game,choices,complete,blocked}=c;
@@ -1048,7 +1091,8 @@
         'Select a normal subgroup to see its central steps. Each arrow shows a maximal step. A loop marks a stable term.';
       count=plural(M.normals.length,'normal subgroup');
     }
-    $('instruction').innerHTML='<div><h2>'+title+'</h2><p>'+body+'</p></div><span class="counter">'+count+'</span>';
+    $('prompt').innerHTML='<h2>'+title+'</h2><p>'+body+'</p>';
+    $('controls').querySelector('.counter').innerHTML=count;
   }
   function transitions(c){
     const arrows=[];
@@ -1111,7 +1155,7 @@
     host.replaceChildren(svg);
   }
   function diagramTeX(label){
-    return tool('expand-figure','expand','Expand '+label)+btn('diagram-tex','View TeX','view-tikz','aria-label="View TeX for '+label+'"');
+    return btn('diagram-tex','View TeX','view-tikz','aria-label="View TeX for '+label+'"')+tool('expand-figure','expand','Expand '+label);
   }
   function descentReading(c){
     const steps=c.rows.filter(r=>!r.terminal);
@@ -1262,28 +1306,49 @@
     proof+='<p>In the original lattice this step goes from '+m('G/H')+' to '+m('G/K')+', with kernel '+m('H/K')+'. The two tests are '+m('[H,H] ≤ K')+' for an abelian extension and '+m('[G,H] ≤ K')+' for a central extension.</p>';
     dialog('Check the kernel',proof);
   }
-  function graphPanel(H){
+  function graphPanel(c,H=hover,row=null){
     const host=$('graph');if(!host)return;
     if(S.topic==='build'){
       // The exact sequence is 1 → H/K → G/K → G/H → 1. Draw the new
       // middle group in its own Small Groups coordinates, including at K=G.
-      const c=context(),K=c.chain[S.n],type=M.type(M.G,K);
+      const K=c.chain[S.n],type=M.type(M.G,K);
       const {built,kernel}=M.extension(c.chain[Math.max(0,S.n-1)],K);
-      const description=!S.n?'Starting group':prefs.cosets?plural(kernel.index,'coset')+' of '+m(kernel.type):'Kernel '+m(kernel.type)+' highlighted';
-      host.innerHTML='<div class="pane-head"><h3>Cayley graph</h3>'+diagramTeX('the Cayley graph')+(S.n?toggle('cosets','Cosets',prefs.cosets):'')+'</div><div class="graph-place"></div><div class="reading"><p>'+m(type)+' · '+description+'</p></div>';
+      const description=!S.n?'Starting group':prefs.cosets?plural(kernel.index,'coset')+' of the kernel '+m(kernel.type)+'. Each maps to one element of '+m(M.type(M.G,c.chain[S.n-1]))+'.':'Kernel '+m(kernel.type)+' highlighted';
+      host.innerHTML='<div class="pane-head"><h3>Cayley graph</h3>'+(S.n?toggle('cosets','Cosets',prefs.cosets):'')+diagramTeX('the Cayley graph')+'</div><div class="graph-place"></div><div class="reading"><p>'+m(type)+' · '+description+'</p></div>';
       const svg=Draw.cayley(built,S.n?kernel:null,prefs.cosets);
       svg.classList.add('constructed');
       host.querySelector('.graph-place').append(svg);
       return;
     }
-    const selected=H||M.G;
-    host.innerHTML='<div class="pane-head"><h3>Cayley graph</h3>'+diagramTeX('the Cayley graph')+toggle('cosets','Cosets',prefs.cosets)+'</div><div class="graph-place"></div><div class="reading"><p>'+(prefs.cosets?(side==='left'?'Left':'Right')+' cosets of ':'Showing ')+named(selected)+'</p></div>';
+    // The graph is always G here. For K normal in H, only the cosets
+    // inside H represent H/K, even when K is not normal in G.
+    if(!row&&prefs.cosets&&prefs.seq&&c.game){
+      row=c.rows.find(r=>!r.terminal&&r.proposed&&(!H||H===r.lo));
+      if(!row&&!H)row=c.rows.find(r=>!r.terminal&&r.lo===c.focus);
+    }
+    const selected=row?.lo||H||c.focus||M.G;
+    let caption='Showing '+named(selected);
+    if(prefs.cosets){
+      const direction=side==='left'?'left':'right';
+      const sets=plural(selected.index,direction+' coset')+' of '+named(selected);
+      if(row&&row.hi!==M.G){
+        caption='Of the '+sets+', the '+row.hi.order/selected.order+' inside '+m(row.hi.type)+' represent the elements of '+m(M.type(row.hi,selected))+'.';
+        if(!selected.normal)caption+=' The kernel is normal in '+m(row.hi.type)+' but not in '+m('G')+'.';
+      }else if(selected===M.G){
+        caption='The whole group has just one coset. Hover over a subgroup to see its cosets.';
+      }else if(selected.normal){
+        caption='The '+sets+' correspond to the elements of '+m(M.type(M.G,selected))+', the quotient group.';
+      }else{
+        caption='The '+sets+' partition '+m(M.G.type)+'. They do not form a quotient group because the subgroup is not normal in '+m('G')+'.';
+      }
+    }
+    host.innerHTML='<div class="pane-head"><h3>Cayley graph</h3>'+toggle('cosets','Cosets',prefs.cosets)+diagramTeX('the Cayley graph')+'</div><div class="graph-place"></div><div class="reading"><p>'+caption+'</p></div>';
     host.querySelector('.graph-place').append(Draw.cayley(M,selected,prefs.cosets));
   }
   function diagram(c){
     const stage=$('stage'),had=$('lat-place'),scroll=had?[had.scrollLeft,had.scrollTop]:[0,0];
     const anchor=S.focus||c.current||(c.build?c.focus:null)||M.G;
-    const position=[M.A.key,S.kind,anchor.id,S.zoom,prefs.graph,prefs.seq,prefs.diagram,S.layout].join('/');
+    const position=[M.A.key,S.kind,anchor.id,S.zoom,prefs.graph,prefs.seq,prefs.diagram,S.layout,!!S.fitAll].join('/');
     const panel=c.map||prefs.seq;
     stage.className=(panel?'with-side ':'')+(showGraph()?'with-graph':'');
     stage.classList.toggle('tall-diagram',M.A.key==='Q64'&&prefs.diagram);
@@ -1326,9 +1391,11 @@
         lat.style.setProperty('--fit-height',100*height/width+'cqw');
       }
     }
+    fitDiagram(lat,svg,anchor,false);
+    if(had?.dataset.position===position&&S.zoom===1&&M.A.additional&&!S.fitAll)lat.scrollLeft=scroll[0];
     if(c.map)$('sequences').innerHTML=c.t==='compare'?comparePanel():ladderPanel();
     else if(panel)sequencePanel(c);
-    if(showGraph())graphPanel(c.focus);
+    if(showGraph())graphPanel(c);
     quotientPanel(c);
     if(S.zoom>1){
       // The detailed Small Groups layout can be much wider than the overview.
@@ -1408,7 +1475,6 @@
     $('notes').innerHTML=notes;
   }
   function render(){
-    $('controls').hidden=S.menu;
     $('construction-menu').hidden=!S.menu;
     $('paper').hidden=$('notes').hidden=S.menu;
     if(S.menu){constructionMenu();save();return}
@@ -1569,6 +1635,11 @@
       if(panel.id==='sequences')scroller.scrollLeft=scroller.scrollWidth;
       return;
     }
+    if(act==='fit-diagram'){
+      S.fitAll=!S.fitAll;
+      if(S.menu)overviewFigures();else render();
+      return;
+    }
     if(act==='properties'){groupProperties();return}
     if(act==='overview-graph'){
       const selected=S.inspected;
@@ -1584,7 +1655,12 @@
     if(act==='help'){help();return}
     if(act==='groups'){dialog('Groups',directory(),true);fillList($('dialog'));$('dialog').querySelector('.group-filter').focus();return}
     if(['family','order','rich','classes'].includes(act)&&(!$('dialog').open||$('dialog').querySelector('.directory-head'))){
-      sort=act;if(browseView==='names')nameSort=act;else visualSort=act;refreshDirectories();return;
+      sort=act;
+      if(browseView==='names'){
+        nameSort=act;
+        if(act==='rich'||act==='classes')visualSort=act;
+      }else visualSort=act;
+      refreshDirectories();return;
     }
     if(['names','lattices','diagrams'].includes(act)){browseView=act;sort=act==='names'?nameSort:visualSort;refreshDirectories();return}
     if(Object.hasOwn(collections,act)){collection=act;refreshDirectories();return}
@@ -1713,7 +1789,7 @@
       if(clear)quotientPanel(c);
       for(const node of $('lattice').querySelectorAll('.linked'))node.classList.remove('linked');
     }
-    if(showGraph()&&!c.build)graphPanel(H||c.focus);
+    if(showGraph()&&!c.build)graphPanel(c,H);
   }
   function markRow(index){
     activeRow=index;
@@ -1733,7 +1809,7 @@
       const slot=cell.closest('.strip-scroll'),box=slot.getBoundingClientRect(),r=cell.getBoundingClientRect();
       if(r.left<box.left||r.right>box.right)slot.scrollLeft+=r.left-box.left+(r.width-box.width)/2;
     }
-    if(showGraph()&&!c.build)graphPanel(row.lo);
+    if(showGraph()&&!c.build)graphPanel(c,row.lo,row.terminal?null:row);
   }
   document.addEventListener('focusin',e=>{
     if(!e.target.closest('#related'))$('related').open=false;

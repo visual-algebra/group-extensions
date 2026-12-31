@@ -730,9 +730,9 @@ body.expanded{overflow:hidden}
 .visual-groups>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,202px),1fr));padding:10px 0 20px;gap:12px}
 .visual-groups>div>small{grid-column:1/-1;width:auto;margin:0;padding:0;font-size:15px;font-weight:600}
 .visual-groups a{flex-wrap:wrap;padding:10px;gap:6px 10px;align-content:start}
-.browse-preview{width:100%;height:167px;display:grid;grid-template-rows:145px 22px;text-align:center;pointer-events:none}
+.browse-preview{width:100%;min-height:167px;display:grid;grid-template-rows:145px auto;text-align:center;pointer-events:none}
 .browse-preview svg{width:100%;height:100%}
-@media(max-width:540px){.directory-head .switch{grid-template-columns:auto auto auto}.directory-head .switch button{padding-inline:4px}.visual-groups>div{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.visual-groups a .math{font-size:15px;white-space:normal}.browse-preview{height:125px;grid-template-rows:105px 20px}}
+@media(max-width:540px){.directory-head .switch{grid-template-columns:auto auto auto}.directory-head .switch button{padding-inline:4px}.visual-groups>div{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.visual-groups a .math{font-size:15px;white-space:normal}.browse-preview{min-height:125px;grid-template-rows:105px auto}}
 
 #notes .route-theorems p+p{margin-top:7px}
 @media(max-width:540px){.directory-head .switch:has([data-do=classes]){grid-template-columns:1fr 1fr}.browse-preview small{font-size:11px}}
@@ -779,3 +779,55 @@ body.expanded{overflow:hidden}
 #related strong{display:block;padding:6px 11px 4px;color:var(--soft);font-size:13px;font-weight:550}
 #related strong .math{font-size:17px;color:var(--ink)}
 #related a+strong{border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
+.browse-preview small{grid-row:2;line-height:1.35;text-wrap:balance}
+.browse-rank{position:absolute;left:7px;top:5px;color:var(--soft);font-size:12px;font-weight:600}
+
+/* Group direction with display choices, playback with the current step. */
+#paper{margin-top:12px}
+#bar{justify-content:flex-start;gap:8px 14px}
+#bar .maps{padding-left:0;border-left:0;padding-right:14px;border-right:1px solid var(--line);gap:8px}
+#instruction #controls{padding:0;min-height:0;gap:12px;flex:0 0 auto;max-width:100%}
+#controls .actions{margin:0;gap:6px}
+#controls .primary{margin:0}
+#controls .counter{display:flex;align-items:center}
+#controls .counter button{white-space:nowrap}
+@media(max-width:950px){
+  #instruction{flex-wrap:wrap}
+  #instruction #controls{flex:1 1 auto;justify-content:space-between;gap:6px}
+  #bar .maps{padding-right:0;border-right:none}
+}
+@media(max-width:550px){
+  #instruction #controls{justify-content:flex-start}
+  #controls .actions button{font-size:13px;padding:7px 9px}
+}
+
+/* Reserve the top right even when a heading or toolbar wraps. */
+#bar,.pane-head:has([data-do=expand-figure]),.tower-head:has([data-do=expand-figure]){
+  position:relative;padding-right:35px
+}
+#bar{padding-right:52px}
+#bar [data-do=expand],.pane [data-do=expand-figure]{
+  position:absolute;top:2px;right:0;width:32px;height:32px;padding:0;justify-content:center
+}
+#bar [data-do=expand]{top:10px;right:12px}
+.tower-head [data-do=expand-figure]{top:5px}
+.pane-head>.view-tikz,.tower-head>.zoom{margin-left:auto}
+#graph .pane-head .toggle{margin-left:auto}
+#graph .pane-head .view-tikz{margin-left:0}
+#sequences .pane-head h3{text-wrap:balance}
+#sequences .pane-head>.view-tikz{align-self:flex-start;margin-top:3px}
+#graph .pane-head{container-type:inline-size}
+@container(max-width:270px){
+  #graph .pane-head .toggle{order:1;margin-left:0}
+  #graph .pane-head .view-tikz{margin-left:auto}
+}
+@media(max-width:550px){
+  #bar .options{display:contents}
+  #bar{column-gap:5px}
+  #bar .quiet{margin-left:auto;order:-1}
+  #bar .maps{order:-2}
+  #bar .switch button{font-size:12px;padding:7px}
+  #bar .options .toggle{flex:1 0 auto}
+  #bar .options .quiet{gap:4px;padding-inline:4px}
+  #bar #exports{flex:1 0 100%}
+}

@@ -27,9 +27,39 @@ fs.mkdirSync(out,{recursive:true});
       console.log(file.suggestedFilename(),fs.statSync(dest).size);
       return dest;
     }
+    async function checkCorners(){
+      const positions=await loc('[data-do=expand]:visible,[data-do=expand-figure]:visible').evaluateAll(buttons=>buttons.map(button=>{
+        const head=button.closest('#bar,.pane-head,.tower-head');
+        const box=button.getBoundingClientRect(),bounds=head.getBoundingClientRect();
+        const overlap=[...head.querySelectorAll('button')].some(other=>{
+          const r=other.getBoundingClientRect();
+          return other!==button&&r.right>box.left&&r.left<box.right&&r.bottom>box.top&&r.top<box.bottom;
+        });
+        return {id:head.closest('[id]').id,top:box.top-bounds.top,right:bounds.right-box.right,overlap};
+      }));
+      assert.ok(positions.length>=2);
+      for(const {top,right,overlap,id} of positions){
+        assert.ok(!overlap&&top>=0&&top<=12&&right>=0&&right<=13,JSON.stringify({top,right,overlap,id}));
+      }
+    }
     let url;
     for(const file of ['index.html','dist/Group extensions & series.html']){
       url=pathToFileURL(path.resolve(file)).href;
+      await goto('SL23/chief?graph=1&cosets=1&diagram=0&seq=1');
+      await checkCorners();
+      assert.equal(await count('#controls [data-do=series-count]'),1);
+      assert.equal(await count('#bar [data-do=mode-chief]'),1);
+      assert.match(await text('#graph .reading'),/3 right cosets.*C3/);
+      await loc('#lattice [data-sub=h8]').hover();
+      assert.match(await text('#graph .reading'),/6 right cosets.*not normal/);
+      await page.mouse.move(0,0);
+      await click('next');
+      await checkCorners();
+      await page.setViewportSize({width:390,height:820});
+      await checkCorners();
+      await page.setViewportSize({width:1350,height:820});
+      await goto('SL23/build?graph=0&cosets=0');
+      await checkCorners();
       await goto('Q8rtC81/composition?path=G.h1.h13&diagram=1');
       await sub('h15');
       assert.match(await text('#dialog'),/same sequences of group types/);
@@ -65,22 +95,29 @@ fs.mkdirSync(out,{recursive:true});
       assert.ok(offsets.every(d=>Math.abs(d)<1),offsets.join(', '));
       await goto('');
       assert.equal(await count('#topics:visible'),0);
-      assert.equal(await count('#landing [data-group]'),430);
-      assert.equal(await count('#landing .additional-group'),293);
-      assert.equal(await count('#landing .additional-group .catalog-mark'),184);
+      assert.equal(await count('#landing [data-group]'),485);
+      assert.equal(await count('#landing .additional-group'),348);
+      assert.equal(await count('#landing .additional-group .catalog-mark'),236);
       assert.equal(await count('#landing .catalog-mark:text-is("+")'),0);
       const collection=k=>loc('#directory [data-do='+k+']').click();
+      await collection('diagrams');await collection('rich');
+      const firstGroup=loc('#directory [data-group]').first();
+      assert.equal(await firstGroup.getAttribute('data-group'),'PSL2_173');
+      assert.match(await firstGroup.textContent(),/#1.*1,058,074 subgroups/);
+      await collection('classes');
+      assert.equal(await firstGroup.getAttribute('data-group'),'C2x5');
+      await collection('names');
       await collection('nonabelian-only');
       assert.match(await text('#directory [data-do=original]'),/\(80\)/);
       await collection('additional');
-      assert.equal(await count('#landing [data-group]'),197);
+      assert.equal(await count('#landing [data-group]'),250);
       await collection('diagrams');
       await collection('classes');
-      assert.equal(await loc('#directory [data-group]').first().getAttribute('data-group'),'D4xC4');
+      assert.equal(await loc('#directory [data-group]').first().getAttribute('data-group'),'SG48_51');
       await collection('rich');
       assert.equal(await loc('#directory [data-group]').first().getAttribute('data-group'),'PSL2_173');
       await collection('lattices');
-      assert.equal(await count('#landing [data-group]'),13);
+      assert.equal(await count('#landing [data-group]'),14);
       assert.equal(await count('#landing [data-group=A6]'),0);
       await collection('names');await collection('clear-filters');await collection('original');
       assert.equal(await count('#landing [data-group]'),137);

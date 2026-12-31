@@ -1,11 +1,20 @@
 const S=require('../catalog'),assert=require('node:assert/strict');
+const reference=require('../smallgroups.json');
+for(const [size,total] of [[32,51],[48,52]]){
+ const entries=S.entries.filter(e=>e.size===size);
+ assert.deepEqual(entries.map(e=>e.gap).sort((a,b)=>a-b),Array.from({length:total},(_,i)=>i+1));
+ for(const e of entries){
+   const r=reference.find(r=>r.key===e.key);
+   assert.deepEqual([e.size,e.gap,e.subgroupCount,e.classCount],[r.size,r.gap,r.subgroups,r.classes],e.key);
+ }
+}
 const added=S.entries.filter(e=>e.additional);
-assert.equal(S.entries.length,430);
+assert.equal(S.entries.length,485);
 assert.deepEqual(S.entries.filter(e=>e.family==='Heisenberg groups').map(e=>e.size),[27,125,343]);
 assert.ok(!S.catalog.get('Heis3').additional);
-assert.equal(added.length,293);
+assert.equal(added.length,348);
 assert.equal(S.catalog.size,S.entries.length);
-assert.equal(added.filter(e=>!e.diagramOnly).length,109);
+assert.equal(added.filter(e=>!e.diagramOnly).length,112);
 assert.equal(S.catalog.get('PSL2_173').subgroupCount,1058074);
 assert.equal(S.catalog.get('PSL2_173').classCount,20);
 assert.equal(S.catalog.get('A6').subgroupCount,501);

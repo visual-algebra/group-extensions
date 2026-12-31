@@ -139,6 +139,34 @@ for(const [right,lefts] of Object.entries(products))for(const left of lefts){
   add(left+'x'+right,left===right?'D_3^2':B.type+' × '+C.type,'Other direct products','ranked',product(B,C),{diagramOnly:true});
 }
 
+// GAP SmallGrp right regular generators. A permutation stored at y maps
+// every x to xy. Reconstruct the table by multiplying on the right.
+const small=require('./smallgroups.json');
+for(const {key,size,gap,type,generators,classes,subgroups} of small){
+  if(!generators){
+    const spec=list.find(s=>s.key===key);
+    if(spec)spec.gap=gap;
+    else assert.equal(Series.catalog.get(key).gap,gap,key);
+    continue;
+  }
+  const columns=[range(size)],queue=[0];
+  for(const y of queue)for(const perm of generators){
+    const z=perm[y];
+    if(!columns[z]){
+      columns[z]=columns[y].map(x=>perm[x]);
+      queue.push(z);
+    }
+  }
+  assert.equal(queue.length,size);
+  const gens=generators.map(p=>p[0]);
+  const mul=(x,y)=>columns[y][x];
+  for(const x of queue)for(const y of queue)for(const g of gens)
+    assert.equal(mul(x,mul(y,g)),mul(mul(x,y),g));
+  const family=type.includes('⋊')&&!type.startsWith('C_2 ×')&&!type.startsWith('C_3 ×')?'Other semidirect products':
+    type.includes('.')?'Other named groups':generators.every(p=>generators.every(q=>p[q[0]]===q[p[0]]))?'Abelian':'Other direct products';
+  add(key,type,family,'ranked',{size,gens,mul},{gap,diagramOnly:classes!==subgroups});
+}
+
 // Construct <H,x> for one H per conjugacy class. Conjugating every result
 // supplies all overgroups of every conjugate of H. One x per right coset suffices.
 function compute(spec){
@@ -260,7 +288,15 @@ for(const spec of list){
  if(!spec.gens)register({...spec,gens:A.gens});
  const {gens,mul,...meta}=spec;
  const positions=require('./catalog-positions.json');
- if(meta.shape==='ranked'&&!positions[meta.key])continue;
+ if(meta.shape==='ranked'&&!positions[meta.key]){
+   assert(!meta.key.startsWith('SG'),'Missing diagram for '+meta.key);
+   continue;
+ }
+ const check=small.find(e=>e.key===spec.key);
+ if(check){
+   assert.equal(classes.length,check.classes,spec.key);
+   assert.equal(sub.length,check.subgroups,spec.key);
+ }
  const layout=positions[meta.key];
  if(layout){
    meta.coordinates=layout.xs||layout;
