@@ -169,7 +169,9 @@
     const path=[model.G],arrows=[];
     const chain=kind==='composition'||kind==='chief';
     if(chain)while(path.at(-1)!==model.one)path.push(model.moves(kind,path.at(-1))[0]);
-    const runs={abelian:['derived'],central:['upper'],compare:tracks};
+    // When neither central series reaches its goal, show both stable ends.
+    const bothCentral=kind==='central'&&!model.nilpotent;
+    const runs={abelian:['derived'],central:bothCentral?['upper','lower']:['upper'],compare:tracks};
     for(const k of runs[kind]||[]){
       const terms=model.chains[k];
       terms.forEach((H,i)=>{
@@ -191,7 +193,9 @@
     const nodeRadius=r*.7,termRadius=nodeRadius*(chain||intervals?1.48:1.26);
     const fill=kind==='ladders'?'#858d96':'var(--move-edge)';
     const terms=new Set(arrows.flatMap(a=>[a.from.id,a.to.id]));
+    const descending=bothCentral&&new Set(model.chains.lower.map(H=>H.id));
     for(const node of svg.querySelectorAll('.subnode')){
+      if(descending&&descending.has(node.dataset.sub))node.classList.add('lower-term');
       const active=chain?node.classList.contains('on-chain'):terms.has(node.dataset.sub);
       const inside=node.classList.contains('interval-node');
       node.classList.add(active?'series-term':inside?'intermediate':'outside');
@@ -202,6 +206,7 @@
     // Test the actual subgroups, even when the diagram collapses conjugacy classes.
     for(const edge of svg.querySelectorAll('.cover.traversed')){
       const {lo,hi}=steps[edge.dataset.interval];
+      if(descending&&descending.has(hi.id))edge.classList.add('lower-term');
       if(!lo.over.includes(hi.id))edge.classList.replace('traversed','factor-cover');
     }
     svg.style.setProperty('--heavy',r*(kind==='ladders'?.68:.49));
@@ -508,12 +513,25 @@
       ||M.normals.find(H=>M.upper(H)!==H||M.lower(H)!==H)||M.G;
     const centralAction=(key,direction)=>btn('from-'+key,'<span>Use '+direction+'<span class="central-word"> central</span> series</span>','route-choice');
     const route=(chain,label,tone)=>example(label,chain.map(H=>M.type(M.G,H)),' → ','',tone);
+    const ownCentral='<div class="own-central" role="group" aria-label="Try your own central series">'+
+      '<span>Try your own central series</span><div class="trace-pair">'+
+      action('try-up','Start at the bottom')+action('try-down','Start at the top')+'</div></div>';
+    const stableRow=(kind,label)=>{
+      const chain=M.chains[kind];
+      return example(label,chain.map(H=>H.type),kind==='upper'?' ⊴ ':' ⊵ ',' = '+m(chain.at(-1).type),'row-'+kind);
+    };
     const failure=(kind,property,word)=>{
-      const chain=M.chains[kind],H=chain.at(-1);
-      return card(kind==='derived'?'abelian':'central',word+' extensions',
-        G+' is <b>not '+property+'</b>. No sequence of '+word.toLowerCase()+' extensions starting at '+one+' reaches '+G+'.',
-        example('Where the series stabilizes',chain.map(K=>K.type),' ⊵ ',' = '+m(H.type)),
-        action('why-'+kind,'See why')+action('try-'+kind,'Trace the '+(kind==='derived'?'derived':'descending central')+' series'));
+      const central=kind==='lower';
+      const rows=central?
+        stableRow('upper','Ascending central series')+stableRow('lower','Descending central series'):
+        stableRow('derived','Derived series');
+      const traces=central?
+        '<div class="trace-pair">'+action('try-upper','Trace ascending series')+action('try-lower','Trace descending series')+'</div>'+ownCentral:
+        action('try-derived','Trace the derived series');
+      return card(central?'central':'abelian',word+' extensions',
+        G+' is <b>not '+property+'</b>. No sequence of '+word.toLowerCase()+' extensions starting at '+one+' reaches '+G+'. '+
+        (central?'The repeated terms show where the two central series stabilize.':'The repeated term shows where the derived series stabilizes.'),
+        rows,action('why-'+kind,'Why isn’t '+G+' '+property+'?')+traces);
     };
     const property=(holds,text)=>'<span class="badge'+(holds?'':' warn')+'">'+text+'</span>';
     $('controls').innerHTML='<div class="pair">'+groupPicker()+
@@ -530,7 +548,7 @@
         example('Derived series',M.chains.derived.map(H=>H.type),' ⊵ ')+route(M.chains.derived,'Construction via the derived series'),action('from-derived','Use derived series')+action('try-abelian','<span>Construct your own<span class="route-detail"> abelian series</span></span>')):
         failure('derived','solvable','Abelian'))+
       (M.nilpotent?card('central','Central extensions',G+' is <b>nilpotent</b>. Use either central series to build '+G+' from '+one+' via central extensions. At each step, the kernel lies in the center of the new group.',
-        route(asTop(M.chains.upper,'upper'),'Via the ascending central series','row-upper')+route(M.chains.lower,'Via the descending central series','row-lower'),centralAction('upper','ascending')+centralAction('lower','descending')+action('try-down','Construct your own central series')):
+        route(asTop(M.chains.upper,'upper'),'Via the ascending central series','row-upper')+route(M.chains.lower,'Via the descending central series','row-lower'),centralAction('upper','ascending')+centralAction('lower','descending')+ownCentral):
         failure('lower','nilpotent','Central'))+
       card('ladders','Chutes & ladders diagram','This diagram shows <b>maximal central ascents</b> and <b>maximal central descents</b> from any normal subgroup. Follow the blue arrows from '+one+' to trace the ascending central series, or the red arrows from '+G+' to trace the descending central series.',
         example('Normal subgroups',[String(M.normals.length)],'','','row-normal')+

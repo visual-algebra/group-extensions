@@ -333,6 +333,20 @@ fs.mkdirSync(out,{recursive:true});
       await click('try-composition');await click('series-count');
       assert.match(await text('#dialog'),/31 total, 4 distinct/);
       await click('close');
+      await goto('SL23/build');
+      const centralCard='#construction-menu .moves-central ';
+      assert.match(await text(centralCard+'.row-upper'),/C2 = C2/);
+      assert.match(await text(centralCard+'.row-lower'),/Q8 = Q8/);
+      assert.equal(await count(centralCard+'.thumb .lower-term.series-term'),2);
+      assert.equal(await count(centralCard+'.thumb .series-term:not(.lower-term)'),2);
+      for(const [direction,term,maximal] of [['upper','C2',true],['lower','Q8',true],['up','C2',false],['down','Q8',false]]){
+        await click('try-'+direction);
+        assert.equal(await loc('[data-do=maximal]').getAttribute('aria-checked'),String(maximal));
+        if(maximal)await click('next');
+        else await loc('#lattice .eligible').first().click();
+        assert.ok((await text('#instruction')).includes('stabilizes at '+term));
+        await click('construction');
+      }
       await goto('S5/build');assert.equal(await count('#construction-menu .route-card'),6);
       assert.match(await text('#controls'),/Not solvable/);
       assert.match(await text('#controls'),/Not nilpotent/);
