@@ -34,7 +34,7 @@
     ['SL23','chiefUp','Chief series','Climb the subgroup lattice by choosing a minimal normal subgroup, then repeat in the quotient.'],
     ['S4','abelian','Abelian extensions','Follow the derived series to see how abelian kernels build a solvable group.'],
     ['Q16','up','Central extensions','Build a nilpotent group using either its ascending or its descending central series.'],
-    ['V4rtC4','ladders','Chutes & ladders','Choose any normal subgroup and follow its maximal central ascent or descent.'],
+    ['V4rtC4','ladders','Chutes & ladders diagram','This diagram shows <b>maximal central ascents</b> and <b>maximal central descents</b> from any normal subgroup. Both central series arise as special cases.'],
     ['C8dotC4','compare','Compare series','Trace the derived and both central series on the same lattice.']
   ];
   let side='right',sort='family',M,S,timer=null,pinned=null,notice='',hover=null,activeRow=-1;
@@ -181,7 +181,7 @@
     const intervals=kind==='abelian'||kind==='central';
     const steps=chain?Draw.rows(model,path,false):intervals?arrows.map(({from,to,kind},i)=>({
       i,lo:kind==='upper'?from:to,hi:kind==='upper'?to:from,
-      color:kind==='upper'?'#a7bff0':'#efa7a7'
+      color:kind==='upper'?'#a7bff0':'#8ecc9d'
     })):[];
     const svg=Draw.lattice(model,{path,arrows:intervals?[]:arrows,steps,settings:{index:false,order:false,diagram:defaultDiagram(model),subClasses:false}});
     svg.setAttribute('aria-hidden','true');
@@ -506,7 +506,7 @@
     const pivot=M.normals.find(H=>M.upper(H)!==H&&M.lower(H)!==H)
       ||M.normals.find(H=>M.upper(H)!==H||M.lower(H)!==H)||M.G;
     const centralAction=(key,direction)=>btn('from-'+key,'<span>Use '+direction+'<span class="central-word"> central</span> series</span>','route-choice');
-    const route=(chain,label)=>example(label,chain.map(H=>M.type(M.G,H)));
+    const route=(chain,label,tone)=>example(label,chain.map(H=>M.type(M.G,H)),' → ','',tone);
     const failure=(kind,property,word)=>{
       const chain=M.chains[kind],H=chain.at(-1);
       return card(kind==='derived'?'abelian':'central',word+' extensions',
@@ -520,22 +520,22 @@
       property(M.nilpotent,M.nilpotent?'Nilpotent · class '+(M.chains.lower.length-1):'Not nilpotent')+'</div>';
     $('construction-menu').innerHTML='<details id="overview-details" open><summary>Explore '+G+(M.A.key==='AGL18'?' '+m('≅ '+affineProduct):'')+'</summary><div id="overview-figures"></div></details>'+
       (M.G===M.one?'<p>The starting group is already the goal. No extensions are needed.</p>':
-      '<p>Choose a series or see how extensions build '+G+' from '+one+'.</p>')+'<div class="route-grid">'+
+      '<h2>Choose a series or build '+G+' from '+one+' via iterated extensions.</h2>')+'<div class="route-grid">'+
       card('composition','Composition series','Climb down the subgroup lattice of '+G+' by choosing a <b>maximal normal subgroup</b> of the current group at each step. Each quotient is simple.',
         seriesSummary('composition'),action('sample-composition','Show a composition series')+action('try-composition','Construct your own'))+
       card('chief','Chief series','Climb up the subgroup lattice of '+G+' from '+one+'. At each step, choose a <b>minimal normal subgroup</b> of the current quotient and lift it back to '+G+'.',
         seriesSummary('chief'),action('sample-chief','Show a chief series')+action('try-chiefUp','Construct your own'))+
-      (M.solvable?card('abelian','Abelian extensions',G+' is <b>solvable</b>. First descend the lattice by taking commutator subgroups. Then use the quotients by these terms to build '+G+' from '+one+' by abelian extensions.',
+      (M.solvable?card('abelian','Abelian extensions',G+' is <b>solvable</b>. Use the derived series to build '+G+' from '+one+' via abelian extensions. At each step, the kernel is abelian.',
         example('Derived series',M.chains.derived.map(H=>H.type),' ⊵ ')+route(M.chains.derived,'Construction via the derived series'),action('from-derived','Use derived series')+action('try-abelian','<span>Construct your own<span class="route-detail"> abelian series</span></span>')):
         failure('derived','solvable','Abelian'))+
-      (M.nilpotent?card('central','Central extensions',G+' is <b>nilpotent</b>. Use either central series to build '+G+' from '+one+'. Each kernel is central in the new group.',
-        route(asTop(M.chains.upper,'upper'),'Via the ascending central series')+route(M.chains.lower,'Via the descending central series'),centralAction('upper','ascending')+centralAction('lower','descending')+action('try-down','Construct your own central series')):
+      (M.nilpotent?card('central','Central extensions',G+' is <b>nilpotent</b>. Use either central series to build '+G+' from '+one+' via central extensions. At each step, the kernel lies in the center of the new group.',
+        route(asTop(M.chains.upper,'upper'),'Via the ascending central series','row-upper')+route(M.chains.lower,'Via the descending central series','row-lower'),centralAction('upper','ascending')+centralAction('lower','descending')+action('try-down','Construct your own central series')):
         failure('lower','nilpotent','Central'))+
-      card('ladders','Chutes & ladders','Start at '+m('N ≅ '+pivot.type)+' or choose any normal subgroup. Trace the ascending central series by following blue arrows from '+one+', or the descending central series by following red arrows from '+G+'.',
+      card('ladders','Chutes & ladders diagram','This diagram shows <b>maximal central ascents</b> and <b>maximal central descents</b> from any normal subgroup. Follow the blue arrows from '+one+' to trace the ascending central series, or the red arrows from '+G+' to trace the descending central series.',
         example('Normal subgroups',[String(M.normals.length)],'','','row-normal')+
         example('Maximal central ascent',['Z/N = Z(G/N)'],'','','row-upper')+
         example('Maximal central descent',['L = [G,N]'],'','','row-lower'),
-        action('exploreLadders-'+pivot.id,'Explore chutes & ladders'))+
+        action('exploreLadders-'+pivot.id,'Explore the diagram'))+
       card('compare','Compare series','Trace the derived series and both central series on one lattice. See where their terms coincide or stabilize.',
         seriesRow('Ascending central series',M.chains.upper,true,'row-upper')+
         seriesRow('Descending central series',M.chains.lower,false,'row-lower')+
@@ -617,7 +617,7 @@
       title='Compare the three series';body='Select a term to locate it on the lattice. A loop marks a stable term.';
       count='Step '+S.n+' of '+S.limit;
     }else{
-      title='Chutes & ladders';
+      title='Chutes & ladders diagram';
       body=S.arrows==='none'?'Arrows are hidden. Turn on Ascents or Descents to show maximal central steps.':S.focus?'Arrows show maximal steps. '+(prefs.highlights?'Shading shows every strict central step in the displayed directions. ':'')+'A loop means no strict step is possible.':
         'Select a normal subgroup to see its central steps. Each arrow shows a maximal step. A loop marks a stable term.';
       count=plural(M.normals.length,'normal subgroup');
