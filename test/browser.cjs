@@ -30,6 +30,31 @@ fs.mkdirSync(out,{recursive:true});
     let url;
     for(const file of ['index.html','dist/Group extensions & series.html']){
       url=pathToFileURL(path.resolve(file)).href;
+      await goto('Q8rtC81/composition?path=G.h1.h13&diagram=1');
+      await sub('h15');
+      assert.match(await text('#dialog'),/same sequences of group types/);
+      await loc('#dialog [data-pick=h15]').click();
+      assert.match((await text('#sequences .caution')).replace(/\s/g,''),/H15≅C36isnotnormal/);
+      const scale=selector=>loc(selector+' .equations').evaluate(svg=>svg.getScreenCTM().a);
+      const before=await scale('#sequences');
+      await loc('#sequences [data-do=expand-figure]').click();
+      assert.ok(await scale('#dialog')>before);
+      await page.keyboard.press('Escape');
+      await loc('#lattice [data-do=undo]').click();
+      assert.ok(page.url().includes('path=G.h1.h13&'));
+      await click('groups');
+      const choose=k=>loc('#dialog [data-do='+k+']').click();
+      await choose('additional');await choose('diagrams');await choose('order');
+      const result=loc('#dialog [data-group=C97]');
+      await result.scrollIntoViewIfNeeded();
+      const scroll=()=>loc('#dialog').evaluate(el=>el.scrollTop);
+      const y=await scroll();
+      assert.ok(y>0);
+      await result.click();await loc('#overview-lattice:visible').waitFor();
+      await page.goBack();await result.waitFor();
+      assert.equal(await scroll(),y);
+      for(const k of ['additional','diagrams','order'])assert.equal(await loc('#dialog [data-do='+k+']').getAttribute('aria-pressed'),'true');
+      await choose('names');await choose('family');await choose('clear-filters');await page.keyboard.press('Escape');
       await goto('Q8rtC27/composition?path=G.h1.h6.center.h20.h25.e&diagram=0');
       const offsets=await loc('#sequences .row-bg').evaluateAll(rows=>rows.map((row,i)=>{
         const id=['G','h1','h6','center','h20','h25','e'][i];
@@ -40,6 +65,24 @@ fs.mkdirSync(out,{recursive:true});
       assert.ok(offsets.every(d=>Math.abs(d)<1),offsets.join(', '));
       await goto('');
       assert.equal(await count('#topics:visible'),0);
+      assert.equal(await count('#landing [data-group]'),427);
+      assert.equal(await count('#landing .additional-group'),290);
+      assert.equal(await count('#landing .additional-group .catalog-mark'),181);
+      assert.equal(await count('#landing .catalog-mark:text-is("+")'),0);
+      const collection=k=>loc('#directory [data-do='+k+']').click();
+      await collection('nonabelian-only');
+      assert.match(await text('#directory [data-do=original]'),/\(80\)/);
+      await collection('additional');
+      assert.equal(await count('#landing [data-group]'),194);
+      await collection('diagrams');
+      await collection('classes');
+      assert.equal(await loc('#directory [data-group]').first().getAttribute('data-group'),'D4xC4');
+      await collection('rich');
+      assert.equal(await loc('#directory [data-group]').first().getAttribute('data-group'),'PSL2_173');
+      await collection('lattices');
+      assert.equal(await count('#landing [data-group]'),13);
+      assert.equal(await count('#landing [data-group=A6]'),0);
+      await collection('names');await collection('clear-filters');await collection('original');
       assert.equal(await count('#landing [data-group]'),137);
       assert.equal(await count('#landing .concept-preview svg.lattice'),6);
       assert.equal(await count('#landing .moves-central .equations'),2);
@@ -79,7 +122,34 @@ fs.mkdirSync(out,{recursive:true});
         });
       })));
       assert.equal(await count('#landing .starter-pair svg.lattice'),12);
-      assert.equal(await count('#landing .extra-groups svg.lattice'),24);
+      const seenExamples=new Map();
+      for(const kind of ['composition','chiefUp','abelian','up','ladders','compare']){
+        const more=loc('details[data-series='+kind+']');
+        await more.locator('summary').click();
+        await more.locator('.example-set svg.lattice').last().waitFor();
+        assert.equal(await more.locator('svg.lattice:has(.series-term)').count(),24);
+        const ids=await more.locator('..').locator('.starter').evaluateAll(links=>links.map(a=>a.hash.slice(1).split('/')[0]));
+        assert.equal(new Set(ids).size,26);
+        if(['ladders','compare'].includes(kind)){
+          const models=ids.slice(2).map(id=>require('../catalog').model(id));
+          const match=({chains:{upper,lower}})=>upper.length===lower.length&&upper.every((h,i)=>h===lower.at(-1-i));
+          assert.ok(models.filter(m=>m.nilpotent&&!match(m)).length>=14);
+          assert.ok(models.filter(match).length>=3);
+          assert.ok(models.some(m=>!m.nilpotent));
+        }
+        if(kind==='composition')assert.equal(ids[2],'Q8rtC9');
+        for(const id of ids){
+          seenExamples.set(id,1+(seenExamples.get(id)||0));
+          assert.ok(seenExamples.get(id)<=2,id);
+          if(kind==='chiefUp'&&id!=='A5xC2'){
+            const model=require('../catalog').model(id);
+            function length(k){let n=0,H=model.G;while(H!==model.one){H=model.moves(k,H)[0];n++}return n}
+            assert.ok(length('chief')<length('composition'),id);
+          }
+        }
+        await more.locator('summary').click();
+      }
+      assert.equal(await count('#landing .extra-groups svg.lattice'),144);
       for(const [property,total] of Object.entries({solvable:133,nilpotent:87,nonnilpotent:50,nonsolvable:4})){
         await loc('#directory select.group-filter').selectOption(property);
         assert.equal(await count('#directory [data-group]'),total);
@@ -428,16 +498,16 @@ fs.mkdirSync(out,{recursive:true});
       console.log('UI passed',file);
     }
     if(process.argv.includes('--all')){
-      const entries=require('../series').entries;
+      const entries=require('../catalog').entries;
       for(const [i,e] of entries.entries()){
         await goto(e.key+'/ladders?graph=1');
         assert.match(page.url(),/ladders/);
-        assert.equal(await count('#graph .vertex'),e.size,e.key);
+        assert.equal(await count('#graph .vertex'),e.additional&&!e.sites?0:e.size,e.key);
         const invalid=await page.evaluate(()=>/NaN|undefined|Infinity/.test(document.querySelector('#stage').innerHTML));
         if(invalid)throw Error(e.key);
         await goto(e.key+'/build');
         assert.equal(await count('#construction-menu .route-card svg.lattice'),6,e.key);
-        assert.equal(await count('#overview-cayley .vertex'),e.size,e.key);
+        assert.equal(await count('#overview-cayley .vertex'),e.additional&&!e.sites?0:e.size,e.key);
         assert.ok(await count('#overview-lattice .subnode'),e.key);
         await goto(e.key+'/build?from=derived&diagram=1&graph=0&seq=1');
         const check=await page.evaluate(()=>{

@@ -8,7 +8,7 @@ const DiagramTeX=(()=>{
     'σ':'\\sigma ','φ':'\\varphi ','≅':'\\cong ','→':'\\to ','↦':'\\mapsto ','·':'\\cdot '};
   function math(text){
     const convert=str=>Array.from(str,c=>symbols[c]??(/[a-zA-Z0-9(),. +\-=[\]|:]/.test(c)?c:'')).join('')
-      .replace(/Heis|AGL|Dic|GL|SL|SD|SA|DQ|Fr|UT/g,t=>'\\mathrm{'+t+'}');
+      .replace(/Heis|AGL|Dic|PSL|ASL|GL|SL|SD|SA|DQ|Fr|UT/g,t=>'\\mathrm{'+t+'}');
     if(text.closest('.axis'))return '\\sffamily '+convert(text.textContent);
     const body=Array.from(text.childNodes,n=>{
       const value=convert(n.textContent);

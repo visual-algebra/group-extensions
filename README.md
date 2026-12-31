@@ -2,6 +2,19 @@
 
 An interactive companion to Chapter 6 of Matthew Macauley’s *Visual Algebra*. Open **index.html** for the source version or **dist/Group extensions & series.html** to use the app as a single offline file. Neither needs a local server. The page uses local fonts and runs the group calculations and exports in the browser.
 
+## Guided examples
+
+On Home, expand **More** in any of the six concept cards for 24 examples in four sets of six. The thumbnails use the selected series and the actual subgroup data. Browser Back restores the open sets and reading position.
+
+## Collections
+
+Use **Groups → Additional groups → Diagrams** to browse by diagram. The full catalog has 427 groups, including all 137 from Small Group Explorer. **Nonabelian only** leaves 80 original and 194 additional groups. The three collection counts reflect the current filters and view. **Lattices** omits diagram-only groups and links to the diagram view.
+
+- Compare the 501 subgroups of A₆ in 22 classes with the 1,058,074 subgroups of PSL₂(ℤ₁₇₃) in 20 classes.
+- Try **Derived length = 5** for AGL₂(𝔽₃), or **Nilpotency class = 7** for Q₂₅₆.
+- 109 additional groups have individual lattices. The others open directly as diagrams. D₁₇ through D₃₂, SD₃₂, SA₃₂, Dic₂₂, Dic₂₄ and Dic₂₆ also have Cayley graphs. Other additional groups use subgroup IDs to distinguish choices.
+- Use the four-corner expand button next to View TeX for a larger view. Press Escape to return. Browser Back restores the group chooser, its filters and scroll position. Use Undo inside the lattice to reverse a subgroup choice. For a review of all 399 additional drawings, run `node test/catalog-review.cjs` and open `test/artifacts/catalog-review.html`.
+
 ## Four starting points
 
 - **Composition and chief series** — Start with SL₂(ℤ₃). Descend to Q₈. Each of its three C₄ subgroups is normal in Q₈, but none is normal in the original group. Try the chief game and see why the step through a C₄ disappears. In Q₈ ⋊ C₉, try to find all 12 composition series and all three chief series. **Keep & try another** compares paths and factors.
@@ -29,8 +42,11 @@ The activities follow the November 5, 2026 book draft, especially §§6.4–6.6,
 
 ## Source and verification
 
-All 137 groups and both multiplication conventions come from Small Groups. The generated layouts.js contains the original algebra, catalog, geometry, polyhedra and drawing modules in an isolated scope. The snapshot exposes the original math typesetter to the exact-sequence renderer. The original Small Groups files are never edited.
+The original 137 groups and both multiplication conventions come from Small Groups. The generated layouts.js contains the original algebra, catalog, geometry, polyhedra and drawing modules in an isolated scope. The snapshot exposes the original math typesetter to the exact-sequence renderer. The original Small Groups files are never edited.
 
+- catalog-build.cjs constructs 289 catalog groups from explicit operations. It enumerates the subgroups by generating sets and conjugation, checks normalizers, computes commutators and centers, and identifies sections. The result in catalog-data.js ships with the offline app. Regenerate it with `node catalog-build.cjs` before the portable build when group definitions change.
+- catalog.js loads the data. For the large simple group PSL₂(ℤ₁₇₃) it uses the class diagram and multiplicities from the Chapter 6 exercise labeled `fig6:PSL(2,173)`. Only the trivial and whole group are subnormal, so no enumeration of the million individual subgroups is required.
+- catalog-layout.js places the new diagrams. catalog-positions.json and named layouts use the representative order from catalog-data.js. Check the visual review sheet after changing the enumeration.
 - series.js computes moves, stable series, quotient types and kernel identifications.
 - draw.js adds intervals, arrows, loops and exact sequences to the gallery diagrams.
 - app.js controls the games, comparison, construction, saved views and exports.
@@ -43,9 +59,10 @@ Run the following commands from the app directory. A normal rebuild uses the exi
 node portable.cjs
 node test/series.cjs
 node test/sections.cjs
+node test/catalog.cjs
 node test/browser.cjs --all
 ```
 
-The first two tests need only Node.js. The browser test uses Playwright with Chrome. It exercises both builds and exports, then renders every group with its lattice, arrows and Cayley graph. Browser artifacts go to test/artifacts unless TEST_ARTIFACTS is set.
+The first three tests need only Node.js. The browser test uses Playwright with Chrome. It exercises both builds and exports, then renders every group with its available views. Browser artifacts go to test/artifacts unless TEST_ARTIFACTS is set.
 
 To refresh the snapshot, run `node sync-layouts.cjs` with Small Groups in the neighboring small-groups directory, or pass `--source=/path/to/small-groups`. Add `--check` for a read-only comparison. Rebuild the portable file and rerun the tests after refreshing. The signature and generator checks in test/sections.cjs independently certify the proper nonabelian quotient names. Run it with `--print` to inspect the mapping when the catalog changes.

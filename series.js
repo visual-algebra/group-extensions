@@ -42,7 +42,7 @@ const Series=(()=>{
   const cache=new Map();
   function group(key){
     if(!catalog.has(key))throw Error('Unknown group');
-    if(!cache.has(key))cache.set(key,key==='Q8'?Algebra.dicyclic(4):key==='Dic6'?Algebra.dicyclic(6):
+    if(!cache.has(key))cache.set(key,catalog.get(key).additional?catalog.get(key).create():key==='Q8'?Algebra.dicyclic(4):key==='Dic6'?Algebra.dicyclic(6):
       /^D[3-6]$/.test(key)?Algebra.dihedral(+key.slice(1)):Catalogue.create(key));
     return cache.get(key);
   }
@@ -113,10 +113,10 @@ const Series=(()=>{
     return visit([]);
   }
   function model(key,side='right'){
-    const A=group(key).withAction(side),D=Diagrams.forGroup(A),subs=A.subgroups,G=A.byId.G,one=A.find([0]);
+    const A=group(key).withAction(side),D=A.D||Diagrams.forGroup(A),subs=A.subgroups,G=A.byId.G,one=A.one||A.find([0]);
     const normals=subs.filter(H=>H.normal),{mul,inverse}=A;
-    const le=(K,H)=>K===H||(K.members.length<H.members.length&&A.contains(H.members,K.members));
-    const normal=(K,H)=>le(K,H)&&le(H,A.byId[K.normalizer]);
+    const le=A.le||((K,H)=>K===H||(K.members.length<H.members.length&&A.contains(H.members,K.members)));
+    const normal=A.isNormal||((K,H)=>le(K,H)&&le(H,A.byId[K.normalizer]));
     const memo=new Map();
     function stored(k,fn){
       if(!memo.has(k))memo.set(k,fn());
@@ -128,13 +128,13 @@ const Series=(()=>{
       for(const x of H.members)for(const y of K.members)out.add(comm(x,y));
       return A.generated([...out]);
     });
-    const derived=H=>bracket(H,H);
-    const lower=N=>bracket(G,N);
-    const upper=N=>stored('u:'+N.id,()=>{
+    const derived=A.derivedOf|| (H=>bracket(H,H));
+    const lower=A.lower|| (N=>bracket(G,N));
+    const upper=A.upper|| (N=>stored('u:'+N.id,()=>{
       if(!N.normal)throw Error('The center of G/N needs a normal subgroup');
       const set=new Set(N.members);
       return A.find(A.elements.filter(x=>A.gens.every(g=>set.has(comm(g,x)))));
-    });
+    }));
     const step={derived,lower,upper};
     function chain(kind){
       const path=[kind==='upper'?one:G];
@@ -182,6 +182,7 @@ const Series=(()=>{
       if(!normal(K,H))throw Error('Undefined quotient '+H.id+'/'+K.id);
       if(K===one)return H.type;
       if(K===H)return 'C_1';
+      if(A.additional)return A.quotient(H,K);
       const q=section(A,H,K);
       if(q.center===q.orders.length)return abelianType(q.orders);
       const match=H===G && catalog.get(nonabelian[key]?.[K.id]);
@@ -190,6 +191,25 @@ const Series=(()=>{
     function extension(H,K){
       if(!H.normal||!K.normal||!le(K,H))throw Error('Expected normal terms K ≤ H');
       if(K===one)return {built:api,kernel:H,project:J=>J};
+      if(A.additional&&!A.sites){
+        // The correspondence theorem gives the quotient lattice directly.
+        // Project subgroup IDs, never just their isomorphism types.
+        const {built,project}=stored('interval:'+K.id,()=>{
+          const project=J=>stored('project:'+K.id+':'+J.id,()=>{
+            if(!le(K,J))throw Error('Subgroup outside quotient interval');
+            return {...J,type:type(J,K),order:J.order/K.order,preimage:J};
+          });
+          const built={one:project(K),D,settings,A:{additional:true,type:type(G,K),size:K.index,center:project(upper(K))},
+            le:(L,J)=>le(L.preimage,J.preimage),
+            derived:J=>{
+              const d=derived(J.preimage);
+              // (J/K)′ = J′K/K. Subgroups are ordered by decreasing size.
+              return project(subs.findLast(L=>le(d,L)&&le(K,L)));
+            }};
+          return {built,project};
+        });
+        return {built,project,kernel:project(H)};
+      }
       const {built,map}=stored('model:'+K.id,()=>{
         const entry=entries.find(e=>e.type===type(G,K));
         const built=model(entry.key,side);
@@ -273,6 +293,6 @@ const Series=(()=>{
     "2I":{"center": "A5"},
     "Q8rtC27":{"center": "A4", "h18": "SL23", "h20": "V4rtC9", "h24": "Q8rtC9", "h25": "V4rtC27"}
   };
-  return {entries,catalog,group,model,section,abelianType,Diagrams,groupGeometry,nonabelian};
+  return {entries,catalog,group,model,finiteGroup:Algebra.finiteGroup,section,coordinates,abelianType,Diagrams,groupGeometry,nonabelian};
 })();
 if(typeof module!=='undefined')module.exports=Series;

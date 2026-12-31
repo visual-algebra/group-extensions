@@ -155,8 +155,8 @@ const Draw=(()=>{
     const box=svg.viewBox.baseVal;
     const unit=Math.min(box.width/540,box.height/395);
     const nominal=+(svg.querySelector('[data-sub] text')?.getAttribute('font-size')||0);
-    const w=Math.max(.9,Math.min(nominal?nominal*.083:Infinity,unit*(M.subs.length>80?1.2:1.85)));
-    const dense=svg.querySelectorAll('[data-sub]').length>=45;
+    const w=Math.max(.9,Math.min(nominal?nominal*.083:Infinity,unit*(M.subs.length>80&&!options.diagram?1.2:1.85)));
+    const dense=svg.querySelectorAll('[data-sub]').length>=45&&!A.additional;
     const opacity=M.subs.length>250?.075:M.subs.length>95?.24:.48;
     const steps=o.steps||[],choices=o.choices||[],path=o.path||[],arrows=o.arrows||[];
     const inPlay=H=>!o.current||!o.fade||(o.ascending?le(o.current,H):le(H,o.current));
@@ -236,7 +236,7 @@ const Draw=(()=>{
       if(step&&(!o.ascending||o.build||inPlay(K))){
         line.style.stroke=step.color;
 
-        if(dense&&step.hi.members.length/step.lo.members.length>=16)line.style.opacity=Math.min(.65,2*opacity);
+        if(dense&&step.lo.index/step.hi.index>=16)line.style.opacity=Math.min(.65,2*opacity);
         line.classList.add('traversed');
       }else{
         if(!step)line.style.strokeWidth=num(w*(dense?.57:.73));
@@ -357,7 +357,8 @@ const Draw=(()=>{
         if(!inside(node.dataset.sub)){node.remove();continue}
         if(K===M.one)continue;
         const h=project(M.A.byId[node.dataset.sub]);
-        const prefix=settings.diagram&&h.conjugates.length>1?'_'+h.conjugates.length:'';
+        const count=h.classSize||h.conjugates.length;
+        const prefix=settings.diagram&&count>1?'_'+count:'';
         const name=prefix+(settings.types?model.D.typeLabel(h.type,model.settings):model.D.name(h,model.settings));
         node.dataset.groupId=h.id;
         node.setAttribute('aria-label',plain(name));
