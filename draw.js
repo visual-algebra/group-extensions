@@ -6,6 +6,9 @@ const Draw=(()=>{
   const ink={upper:'#134be0',lower:'#e22c26',derived:'#208234'};
   const math=D.math,plain=D.plain;
   const svgNS='http://www.w3.org/2000/svg';
+  // KaTeX's prime glyph is drawn on the baseline for use in a superscript.
+  const svgMath=str=>D.typeset(str,true).replace(/′+/g,
+    '<tspan font-size="74%" dy="-.55em">$&</tspan><tspan dy=".407em">​</tspan>');
   function parse(source){
     const template=document.createElement('template');
     template.innerHTML=source;
@@ -74,7 +77,8 @@ const Draw=(()=>{
           if(x<box.x+w||y<box.y+w||x>box.x+box.width-w||y>box.y+box.height-w)q.bias+=300;
           for(const o of near){
             const d=((x-o.x)/(o.rx+2*w))**2+((y-o.y)/(o.ry+2*w))**2;
-            if(d<1)q.bias+=60+180*(1-d);
+            // Stacked subscripts and superscripts fill the corners of the label.
+            if(d<1)q.bias+=o.stacked?260+550*(1-d):60+180*(1-d);
           }
         }
       }
@@ -177,10 +181,12 @@ const Draw=(()=>{
       }
       const t=element.transform.baseVal.getItem(0).matrix;
       const target=element.querySelector('.target');
-      const rx=+target.getAttribute('width')/2,ry=+target.getAttribute('height')/2-2;
+      const pad=o.arrowPadding||1;
+      const rx=pad*(+target.getAttribute('width')/2),ry=pad*(+target.getAttribute('height')/2-2);
       const dot=element.querySelector('.sub-dot');
       if(dot)dot.setAttribute('r',H===o.current||o.choices?.includes(H)?240:75);
-      nodes.set(H,{x:t.e,y:t.f,rx:dot?+dot.getAttribute('r'):rx,ry:dot?+dot.getAttribute('r'):ry,id});
+      const stacked=!!element.querySelector('text tspan[dx]');
+      nodes.set(H,{x:t.e,y:t.f,stacked,rx:dot?+dot.getAttribute('r'):rx,ry:dot?+dot.getAttribute('r'):ry,id});
       const title=document.createElementNS(svgNS,'title');
       title.textContent=element.getAttribute('aria-label')+(H.normal?', normal in G':'');
       element.prepend(title);
@@ -490,8 +496,8 @@ const Draw=(()=>{
   function equations(rows,tower,highlight=-1,alignment=null){
     // Keep each continuation exactly vertical, including long group names.
     const svg=parse('<svg class="figure equations" role="group" aria-label="'+(tower?'Ascending':'Descending')+' short exact sequences"></svg>');
-    const n=rows.length,step=tower?66:86,gap=43;
-    const sizes=rows.map(r=>['1',...r.terms,'1'].map(measure));
+    const n=rows.length,step=tower?66:86,gap=alignment?.gap||43;
+    const sizes=rows.map(r=>['1',...r.terms,'1'].map(s=>measure(s)-(alignment?.compactLabels?4:0)));
     const xs=sizes.map((widths,i)=>{
       const x=[0];
       for(let j=1;j<5;j++)x[j]=x[j-1]+(widths[j-1]+widths[j])/2+gap;
@@ -511,9 +517,9 @@ const Draw=(()=>{
       const minGap=Math.min(...alignment.y.slice(1).map((y,i)=>y-alignment.y[i]));
       const pitch=52;
       const scale=Math.min(1.15,alignment.width/(max-min),alignment.height/(n*pitch),minGap>0?minGap/pitch:.64,
-        alignment.y[0]/17,(alignment.height-alignment.y.at(-1))/17);
+        alignment.y[0]/(alignment.gap?12:17),(alignment.height-alignment.y.at(-1))/(alignment.gap?12:17));
       height=alignment.height/scale;
-      ys=alignment.y.map((y,i)=>Math.min(height-17-pitch*(n-1-i),Math.max(17,y/scale)));
+      ys=alignment.gap?alignment.y.map(y=>y/scale):alignment.y.map((y,i)=>Math.min(height-17-pitch*(n-1-i),Math.max(17,y/scale)));
       for(let i=1;i<n;i++)ys[i]=Math.max(ys[i],ys[i-1]+pitch);
       svg.setAttribute('viewBox',[(min+max-alignment.width/scale)/2,0,alignment.width/scale,height].join(' '));
     }else svg.setAttribute('viewBox',[min,0,max-min+proseWidth,height+(compact?12+42*n:0)].join(' '));
@@ -541,7 +547,7 @@ const Draw=(()=>{
       terms.forEach((term,j)=>{
         const color=r.terminal?'#172832':tower?(j===1||j===3?r.color:'#142531'):j===2||j===3?r.color:j===1&&i<n-1?rows[i+1].color:'#142531';
         const label=shape(g,'text',{class:'math',x:x[j],y:y+6,'font-size':22,'text-anchor':'middle',fill:color});
-        label.innerHTML=D.typeset(term,true).replace(/\^\((\d+)\)/g,
+        label.innerHTML=svgMath(term).replace(/\^\((\d+)\)/g,
           '<tspan font-size="71%" dy="-.56em">($1)</tspan><tspan dy=".3976em">​</tspan>');
         if(j===4)return;
         const a=x[j]+widths[j]/2+(j===1?6:0),b=x[j+1]-widths[j+1]/2;
@@ -556,5 +562,5 @@ const Draw=(()=>{
     });
     return svg;
   }
-  return {math,plain,colors,ink,rows,sequence,equations,lattice,cayley,quotientStrip};
+  return {math,plain,svgMath,colors,ink,rows,sequence,equations,lattice,cayley,quotientStrip};
 })();

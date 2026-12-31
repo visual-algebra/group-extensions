@@ -120,7 +120,7 @@ function smallType(xs,order,commute,square){
     if(involutions===3)return xs.every(x=>order(x)!==2||center.includes(x))&&
       new Set(xs.map(square)).size===2?'Q_8 × C_2':'C_4 ⋊ C_4';
     if(involutions===11)return 'D_4 × C_2';
-    if(involutions===7)return center.some(x=>order(x)===4)?'DQ_8':'C_2^2 ⋊ C_4';
+    if(involutions===7)return center.some(x=>order(x)===4)?'DQ_8':'V_4 ⋊ C_4';
   }
   if(m===12){
     if(!orders.includes(6))return 'A_4';
@@ -546,7 +546,7 @@ const Catalogue=(()=>{
     ['C4rtC4','C_4 ⋊ C_4',16,4,'Semidirect product','Other semidirect products'],
     ['D4xC2','D_4 × C_2',16,11,'Direct product','Other direct products'],
     ['Q8xC2','Q_8 × C_2',16,12,'Direct product','Other direct products'],
-    ['V4rtC4','C_2^2 ⋊ C_4',16,3,'Semidirect product','Other semidirect products'],
+    ['V4rtC4','V_4 ⋊ C_4',16,3,'Semidirect product','Other semidirect products'],
     ['Dic10','Dic_10',20,1,'Dicyclic group','Dicyclic groups'],
     ['AGL15','AGL_1(ℤ_5)',20,3,'Affine general linear group','Other named groups'],
     ['Dic12','Dic_12',24,4,'Dicyclic group','Dicyclic groups'],
@@ -2690,9 +2690,9 @@ function groupGeometry(A,polar){
       C6xC3:[[-1.6],[-3.6],[-1.8,-.6,.6,1.8],[-1.8,-.6,.6,1.8],[3.6],[1.6]],
       D3xC3:[[-.55],[-2.65],[1.35,2.6,3.85,-.55],[-2.1,-1,-4.3,-3.2],[1.35,2.6,3.85],[-1]],
       C3rtD3:[[-2],[-7.7],[-5.4,-4.4,-3.4,-2.2,-1.2,-.2,1,2,3,4.2,5.2,6.2],[-8.65,-7.6,-6.55,-5.5],[-3.9,-2.8,-1.7,-.6,.5,1.6,2.7,3.8,4.9],[-4.75]],
-      S4:[[0],[-.25],[-6.4,-5,-3.6],[3,4.36,5.72,7.08],
-        [-8.6,-7.5,-6.4,-5,-3.6,-2.2,-.8],[3,4.36,5.72,7.08],
-        [-6.15,-5,-3.95,-2.88,-1.94,-1,-.06,.88,1.77],[0]],
+      S4:[[0],[0],[-6,-5,-4],[4.5,5.5,6.5,7.5],
+        [-8.5,-7.5,-6.5,-5,-3.5,-2.5,-1.5],[4.5,5.5,6.5,7.5],
+        [-6,-5,-4,-2.5,-1.5,-.5,.5,1.5,2.5],[0]],
       A4xC2:[[0],[-.15],[-2.6],[2.6,3.62,4.64,5.66],
         [1,-5,-4,-3,-2,-1,0],[3.6,4.6,5.6,6.6],[-2,-1,0,1,-5,-4,-3],[2.8]],
       // D₃ occupies the same sites as the subgroups containing ⟨r³⟩ in Dic₆.
@@ -3103,7 +3103,7 @@ function groupGeometry(A,polar){
       size===30&&geometry!=='circle'?[0,1.2,1.7,2.2,4,4.5,5,6.3]:
       paired?[0,1.55,2.05,3.65,4.15,5.75,6.25,7.8]:
       key==='Dic12'?[0,1,2,3,4,4.65,5.45,6.45]:
-      key==='S4'?[0,1.25,2,2.36,3.5,4.45,4.95,6.6]:
+      key==='S4'?[0,1.25,2,2.75,3.5,4.5,5,6.5]:
       key==='A4xC2'?[0,1.5,1.86,2.24,3.12,4.94,6.58,7.85]:
       fan>7?[0,1.31,1.86,3.2]:fan?[0,1.55-1/fan,1.55+1/fan,3.1]:key==='SL23'?[0,1.65,2.65,3.65,4.65,5.65,7.3]:
       [...rows.keys()].map((_,i)=>i));
@@ -3116,7 +3116,7 @@ function groupGeometry(A,polar){
       S5:diagram?109:385,A5xC2:diagram?109:385,'2I':diagram?100:402,GL23:168,C7rtC6:285,Q8rtC9:140,V4rtC9:140,A5:108,'2O':183,C16xC2:142,SA16:142,C4xC2:128,C2x3:164,C3xC3:153,C5xC5:198,A4:140,D3:112,Dic6:112,C6xC2:130,C6xC3:126,
       C8dotC4:165,D16:312,SD16:233,Q64:266,Q32:155,DQ16:262,C8xV4:192,C4xC4xC2:328,C8xC4:125,
       D14:239,Dic14:166,C14xC2:176,D15:259,C2x4:overview?620:195,D9:184,D10:175,
-      Dic12:104,S4:212,A4xC2:124,C3rtD3:255,AGL15:175,Dic10:175,C10xC2:175,
+      Dic12:104,S4:192,A4xC2:124,C3rtD3:255,AGL15:175,Dic10:175,C10xC2:175,
       D8:176,SD8:168,DQ8:229,C4rtC4:190,SA8:113,SL23:99,C4xV4:268,D4xC2:338,Q8xC2:147,C6xV4:160,D3xV4:259,V4rtC4:224,
       D12:183,Dic6xC2:320,C3rtD4:169,C4xC4:190,Q16:120,C3rtC8:120,C12xC2:108,Q8xC3:96,
       D3xC3:177,D3xC5:131,D3xC4:146,D4xC3:117,D5xC3:120})[key]||110;
