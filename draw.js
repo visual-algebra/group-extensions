@@ -2,7 +2,7 @@
 // belong to this view only, and are included in SVG, TeX and movie exports.
 const Draw=(()=>{
   const {Diagrams:D}=Series;
-  const colors=['#dc302a','#194cd6','#a334cc','#20822b','#ce6408','#008997','#bc336e'];
+  const colors=['#dc302a','#194cd6','#b025ed','#009b2c','#ed7000','#008997','#bc336e'];
   const ink={upper:'#134be0',lower:'#e22c26',derived:'#208234'};
   const math=D.math,plain=D.plain;
   const svgNS='http://www.w3.org/2000/svg';
@@ -140,6 +140,11 @@ const Draw=(()=>{
       shape(g,'polyline',{points:[side(-1),end,side(1)].join(' ')});
     });
   }
+  // Paint highlighted covers last within the edge layer, below labels and rings.
+  function raiseCovers(svg,selector){
+    const anchor=svg.querySelector('.cover:last-of-type');
+    if(anchor)anchor.after(...svg.querySelectorAll(selector));
+  }
   function lattice(M,o){
     const {A,D,le}=M,options={...M.settings,...o.settings};
     const svg=parse(D.lattice(options)),nodes=new Map();
@@ -186,6 +191,7 @@ const Draw=(()=>{
         element.style.setProperty('--tone',step.color);
       }
       if(active)element.classList.add('on-chain');
+      if(active&&o.complete)element.classList.add('finished');
       if(H===o.current||H===o.focus)element.classList.add('standing');
       if(choice)element.classList.add('eligible');
       if(central.has(H)){
@@ -217,17 +223,22 @@ const Draw=(()=>{
       const covers=options.diagram?members(K).flatMap(k=>k.over.map(id=>A.byId[id]).filter(h=>h.rep===H.id).map(h=>[h,k])):[[H,K]];
       const live=covers.some(([h,k])=>inPlay(k)&&inPlay(h));
       const step=steps.find(r=>covers.some(([h,k])=>le(h,r.hi)&&le(r.lo,k)));
+      if(step){
+        line.dataset.interval=step.i;
+        line.style.strokeWidth=num(1.6*w);
+      }
       if(step&&(!o.ascending||o.build||inPlay(K))){
         line.style.stroke=step.color;
-        line.style.strokeWidth=num(1.3*w);
+
         if(dense&&step.hi.members.length/step.lo.members.length>=16)line.style.opacity=Math.min(.65,2*opacity);
         line.classList.add('traversed');
       }else{
-        line.style.strokeWidth=num(w*(dense?.57:.73));
+        if(!step)line.style.strokeWidth=num(w*(dense?.57:.73));
         if(dense)line.style.opacity=opacity;
         line.classList.toggle('muted',!!o.map||!!o.build||!live);
       }
     }
+    raiseCovers(svg,'.cover.traversed,.cover.central-upper,.cover.central-lower');
     if(arrows.length){
       const layer=document.createElementNS(svgNS,'g');
       layer.setAttribute('class','steps');
@@ -436,6 +447,7 @@ const Draw=(()=>{
           line.style.strokeWidth=Math.max(+parseFloat(line.style.strokeWidth),1.6/scale);
         }
       }
+      if(H)raiseCovers(diagram,'.cover:not(.muted)');
       g.append(...diagram.children);
       const caption=settings.captions;
       const width=Math.max(caption&&H?166:caption?94:66,Math.min(222,Math.max(lw+rw+(target?space:0)+14,widthUsed*scale+15)));
@@ -495,10 +507,11 @@ const Draw=(()=>{
     let ys=rows.map((_,i)=>32+i*step),height=step*(n-1)+64;
     if(alignment){
       // Use the same physical y as each subgroup, including unequal jumps.
-      // Coalesce only extremely close levels, to preserve space for the arrow.
+      // Fit the arrows to the closest pair of levels without moving the rows.
       const minGap=Math.min(...alignment.y.slice(1).map((y,i)=>y-alignment.y[i]));
       const pitch=52;
-      const scale=Math.min(1.15,alignment.width/(max-min),alignment.height/(n*pitch),Math.max(.64,minGap/pitch));
+      const scale=Math.min(1.15,alignment.width/(max-min),alignment.height/(n*pitch),minGap>0?minGap/pitch:.64,
+        alignment.y[0]/17,(alignment.height-alignment.y.at(-1))/17);
       height=alignment.height/scale;
       ys=alignment.y.map((y,i)=>Math.min(height-17-pitch*(n-1-i),Math.max(17,y/scale)));
       for(let i=1;i<n;i++)ys[i]=Math.max(ys[i],ys[i-1]+pitch);
