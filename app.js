@@ -469,10 +469,22 @@
       node.classList.toggle('standing',selected);
       node.setAttribute('aria-pressed',String(selected));
     }
-    host.querySelector('#overview-cayley .overview-image').replaceChildren(Draw.cayley(M,H||M.G,false));
+    host.querySelector('#overview-cayley .overview-image').replaceChildren(Draw.cayley(M,H,false));
     host.querySelector('.overview-hint').innerHTML=H?
       'Showing '+named(H)+(prefs.diagram&&!H.normal?' (one representative of the class)':'')+btn('inspect-clear','Clear','text-button'):
       (prefs.diagram?'Select a conjugacy class to highlight a representative subgroup':'Select a subgroup to highlight its elements')+' in the Cayley graph.';
+  }
+  function seriesCount(kind){
+    return M.count(kind,M.G).toLocaleString('en-US')+' total, '+M.seriesTypes(kind).length+' distinct';
+  }
+  function seriesInfo(kind,ascending=kind==='chief'){
+    const name=kind==='chief'?'Chief':'Composition',rows=M.seriesTypes(kind);
+    const sequence=items=>(ascending?[...items].reverse():items).map(t=>m(t)).join(ascending?' ⊴ ':' ⊵ ');
+    const invariant='All '+kind+' series of this group have the same factors up to isomorphism and permutation, including multiplicities.';
+    const breakdown='<p>The total counts every subgroup chain. Chains that look the same when written with group names count as one distinct series. The number on the right tells how many chains read that way.</p>'+
+      '<ul>'+rows.map(row=>'<li><span>'+sequence(row.terms)+'</span><b>× '+row.count.toLocaleString('en-US')+'</b></li>').join('')+'</ul>'+
+      '<p>'+invariant+'</p>';
+    return {name,count:seriesCount(kind),breakdown,invariant,sample:sequence(rows[0].terms)};
   }
   function constructionMenu(){
     const G=m(M.G.type),one=m('C_1');
@@ -480,12 +492,20 @@
     const example=(label,items,sep=' → ',suffix='',tone='')=>
       '<div class="route-example '+tone+'"><small>'+label+'</small><div>'+items.map(x=>m(x)).join(sep)+suffix+'</div></div>';
     const card=(kind,title,body,sample,links)=>'<section class="route-card moves-'+kind+'"><div class="concept-head">'+miniature(M.A.key,kind)+'<h3>'+title+'</h3></div><p>'+body+'</p>'+sample+'<div class="route-links">'+links+'</div></section>';
-    const comp=exampleSeries('composition'),chief=exampleSeries('chief');
+    function seriesSummary(kind){
+      const {name,count,breakdown,invariant,sample}=seriesInfo(kind);
+      const list=factors(exampleSeries(kind));
+      if(kind==='chief')list.reverse();
+      const showFactors=list.length?example('<span title="'+invariant+'">'+name+' factors</span>',list,', &nbsp;'):'';
+      return '<div class="route-example series-summary"><details>'+
+        '<summary><span><span class="when-closed">One '+kind+' series</span><span class="when-open">'+name+' series</span></span>'+
+        '<span class="series-total">('+count+') '+icon('down',14)+'</span></summary>'+
+        breakdown+'</details><div>'+sample+'</div></div>'+showFactors;
+    }
     const seriesRow=(label,chain,up=false,tone='')=>example(label,chain.map(H=>H.type),up?' ⊴ ':' ⊵ ','',tone);
     const pivot=M.normals.find(H=>M.upper(H)!==H&&M.lower(H)!==H)
       ||M.normals.find(H=>M.upper(H)!==H||M.lower(H)!==H)||M.G;
     const centralAction=(key,direction)=>btn('from-'+key,'<span>Use '+direction+'<span class="central-word"> central</span> series</span>','route-choice');
-    const factorsOf=chain=>chain.length===1?'':example('One list of factors',factors(chain),', &nbsp;');
     const route=(chain,label)=>example(label,chain.map(H=>M.type(M.G,H)));
     const failure=(kind,property,word)=>{
       const chain=M.chains[kind],H=chain.at(-1);
@@ -494,14 +514,17 @@
         example('Where the series stabilizes',chain.map(K=>K.type),' ⊵ ',' = '+m(H.type)),
         action('why-'+kind,'See why')+action('try-'+kind,'Trace the '+(kind==='derived'?'derived':'descending central')+' series'));
     };
-    $('controls').innerHTML='<div class="pair">'+groupPicker()+'</div>';
+    const property=(holds,text)=>'<span class="badge'+(holds?'':' warn')+'">'+text+'</span>';
+    $('controls').innerHTML='<div class="pair">'+groupPicker()+
+      property(M.solvable,M.solvable?'Solvable · derived length '+(M.chains.derived.length-1):'Not solvable')+
+      property(M.nilpotent,M.nilpotent?'Nilpotent · class '+(M.chains.lower.length-1):'Not nilpotent')+'</div>';
     $('construction-menu').innerHTML='<details id="overview-details" open><summary>Explore '+G+(M.A.key==='AGL18'?' '+m('≅ '+affineProduct):'')+'</summary><div id="overview-figures"></div></details>'+
       (M.G===M.one?'<p>The starting group is already the goal. No extensions are needed.</p>':
       '<p>Choose a series or see how extensions build '+G+' from '+one+'.</p>')+'<div class="route-grid">'+
       card('composition','Composition series','Climb down the subgroup lattice of '+G+' by choosing a <b>maximal normal subgroup</b> of the current group at each step. Each quotient is simple.',
-        seriesRow('One composition series',comp)+factorsOf(comp),action('sample-composition','Show a composition series')+action('try-composition','Construct your own'))+
+        seriesSummary('composition'),action('sample-composition','Show a composition series')+action('try-composition','Construct your own'))+
       card('chief','Chief series','Climb up the subgroup lattice of '+G+' from '+one+'. At each step, choose a <b>minimal normal subgroup</b> of the current quotient and lift it back to '+G+'.',
-        seriesRow('One chief series',[...chief].reverse(),true)+factorsOf(chief),action('sample-chief','Show a chief series')+action('try-chiefUp','Construct your own'))+
+        seriesSummary('chief'),action('sample-chief','Show a chief series')+action('try-chiefUp','Construct your own'))+
       (M.solvable?card('abelian','Abelian extensions',G+' is <b>solvable</b>. First descend the lattice by taking commutator subgroups. Then use the quotients by these terms to build '+G+' from '+one+' by abelian extensions.',
         example('Derived series',M.chains.derived.map(H=>H.type),' ⊵ ')+route(M.chains.derived,'Construction via the derived series'),action('from-derived','Use derived series')+action('try-abelian','<span>Construct your own<span class="route-detail"> abelian series</span></span>')):
         failure('derived','solvable','Abelian'))+
@@ -550,8 +573,7 @@
     const {kind,t,current:H,game,choices,complete,blocked}=c;
     let title='',body='',count='';
     if(game){
-      const total=(t==='composition'||t==='chief')?M.count(kind,modeStart(kind)):null;
-      count=total?total.toLocaleString()+' '+t+' series':'Step '+(S.path.length-1);
+      count=t==='composition'||t==='chief'?btn('series-count',seriesCount(t)+icon('down',14),'text-button','aria-haspopup="dialog"'):'Step '+(S.path.length-1);
       if(complete){
         title=labels[kind]+' complete';
         body=S.path.length===1?'The trivial group needs no steps.':'You reached '+m(H.type)+' in '+plural(S.path.length-1,'step')+'.';
@@ -1046,6 +1068,10 @@
     if(act==='play'){replay();return}
     stop();hover=null;notice='';activeRow=-1;
     if(act==='close'){$('dialog').close();return}
+    if(act==='series-count'){
+      const info=seriesInfo(S.topic,S.kind==='chiefUp');
+      dialog(info.name+' series of '+m(M.G.type),'<div class="series-summary"><b>'+info.count+'</b>'+info.breakdown+'</div>');return;
+    }
     if(act==='help'){help();return}
     if(act==='groups'){dialog('Groups',directory(),true);fillList($('dialog'));$('dialog').querySelector('.group-filter').focus();return}
     if(act==='family'||act==='order'&&(!$('dialog').open||$('dialog').querySelector('.directory-head'))){

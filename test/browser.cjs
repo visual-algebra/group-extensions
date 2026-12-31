@@ -90,9 +90,11 @@ fs.mkdirSync(out,{recursive:true});
       await loc('#dialog [data-group=SL23]').click();
       await loc('#construction-menu .route-grid').waitFor();
       assert.equal(await count('#construction-menu .route-card svg.lattice'),6);
+      assert.equal(await count('#overview-cayley .vertex.active'),0);
       await loc('#overview-lattice [data-do=inspect-center]').click();
       assert.equal(await count('#overview-cayley .vertex.active'),2);
       await click('inspect-clear');
+      assert.equal(await count('#overview-cayley .vertex.active'),0);
       await loc('#overview-lattice [data-do=view-diagram]').click();
       await loc('#overview-lattice [data-do=view-lattice]').click();
       await click('try-composition');
@@ -287,7 +289,39 @@ fs.mkdirSync(out,{recursive:true});
       await goto('SL23/upper');await click('next');assert.match(await text('#instruction'),/not nilpotent/);
       await goto('A5/composition');await sub('e');assert.match(await text('#instruction'),/complete/);
       await goto('C1/build');assert.match(await text('#construction-menu'),/No extensions/);
+      for(const group of ['Q16','Q32','Q64']){
+        await goto(group+'/build?diagram=0');
+        const xs=await loc('#overview-lattice .subnode').evaluateAll(nodes=>
+          Object.fromEntries(nodes.map(n=>[n.dataset.groupId,n.transform.baseVal.getItem(0).matrix.e])));
+        const model=require('../series').model(group);
+        for(const parent of model.subs.filter(h=>h.type.startsWith('Q_'))){
+          const children=model.subs.filter(h=>h.over.includes(parent.id)&&xs[h.id]!==xs.G);
+          assert.equal(children.length,2);
+          assert.equal(xs[children[0].id]+xs[children[1].id],2*xs[parent.id]);
+        }
+        await goto(group+'/build?diagram=1');
+        const columns=await loc('#overview-lattice .subnode').evaluateAll(nodes=>
+          [...new Set(nodes.map(n=>n.transform.baseVal.getItem(0).matrix.e))]);
+        assert.equal(columns.length,3,group);
+      }
+      assert.match(await text('#controls'),/Solvable · derived length 2/);
+      assert.match(await text('#controls'),/Nilpotent · class 5/);
+      for(const [kind,total,counts] of [['composition',31,[1,2,4,24]],['chief',3,[1,2]]]){
+        const card=loc('#construction-menu .moves-'+kind);
+        const summary=card.locator('.series-summary summary');
+        assert.ok((await summary.innerText()).includes('('+total+' total, '+counts.length+' distinct)'));
+        await summary.click();
+        assert.deepEqual(await card.locator('li b').allTextContents(),counts.map(n=>'× '+n));
+        assert.match(await card.innerText(),/isomorphism and permutation/);
+        await summary.click();
+        assert.equal(await card.locator('li:visible').count(),0);
+      }
+      await click('try-composition');await click('series-count');
+      assert.match(await text('#dialog'),/31 total, 4 distinct/);
+      await click('close');
       await goto('S5/build');assert.equal(await count('#construction-menu .route-card'),6);
+      assert.match(await text('#controls'),/Not solvable/);
+      assert.match(await text('#controls'),/Not nilpotent/);
       await click('why-derived');assert.match(await text('#instruction'),/not solvable/);
       await click('construction');await click('why-lower');assert.match(await text('#instruction'),/not nilpotent/);
       await click('construction');await click('sample-chief');await click('rebuild');await click('finish');

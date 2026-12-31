@@ -143,6 +143,19 @@ const Series=(()=>{
       const options=moves(kind,H);
       return options.length?options.reduce((n,K)=>n+count(kind,K),0):1;
     });
+    // Merge paths only after distinguishing the actual subgroup choices.
+    // The same suffix can occur beneath several different prefixes.
+    const seriesTypes=(kind,H=G)=>stored('seriesTypes:'+kind+':'+H.id,()=>{
+      if(H===one)return [{terms:[H.type],count:1}];
+      const groups=new Map();
+      for(const K of moves(kind,H))for(const suffix of seriesTypes(kind,K)){
+        const terms=[H.type,...suffix.terms],key=JSON.stringify(terms);
+        const row=groups.get(key);
+        if(row)row.count+=suffix.count;
+        else groups.set(key,{terms,count:suffix.count});
+      }
+      return [...groups.values()];
+    });
     const type=(H,K)=>stored('q:'+H.id+':'+K.id,()=>{
       if(!normal(K,H))throw Error('Undefined quotient '+H.id+'/'+K.id);
       if(K===one)return H.type;
@@ -172,7 +185,7 @@ const Series=(()=>{
     const settings={mode:'elements',layout:'auto',notation:A.defaultNotation,headSize:'Medium',atTip:true,
       gens:key==='DQ16'?A.alternate:A.graphGens||A.gens,latticeLayout:groupGeometry.latticeLayouts(key)[0],
       types:true,index:true,order:true,zoom:false,element:null,classMember:null};
-    const api={A,D,G,one,subs,normals,settings,le,normal,comm,derived,lower,upper,chains,solvable,nilpotent,moves,count,type,extension};
+    const api={A,D,G,one,subs,normals,settings,le,normal,comm,derived,lower,upper,chains,solvable,nilpotent,moves,count,seriesTypes,type,extension};
     return api;
   }
   // Names of proper nonabelian sections used in this catalog. The tests verify

@@ -65,6 +65,19 @@ for(const {key} of Series.entries){
     const factors=check(G);
     if(k==='composition')assert.equal(factors.every(t=>/^C_\d+$/.test(t)),solvable,key);
     if(k==='chief')assert.equal(M.count('chief',G),M.count('chiefUp',one));
+    // Independently enumerate complete chains before grouping by term type.
+    const histogram=new Map();
+    function visit(H,path){
+      const terms=[...path,H.type];
+      if(H!==one){for(const K of moves(k,H))visit(K,terms);return}
+      const key=JSON.stringify(terms);
+      histogram.set(key,(histogram.get(key)||0)+1);
+    }
+    visit(G,[]);
+    const rows=M.seriesTypes(k);
+    assert.equal(rows.length,histogram.size,key);
+    for(const row of rows)assert.equal(row.count,histogram.get(JSON.stringify(row.terms)),key);
+    assert.equal(rows.reduce((n,row)=>n+row.count,0),M.count(k,G),key);
     totals[k]+=M.count(k,G);
   }
   for(const k of Object.keys(chains)){
