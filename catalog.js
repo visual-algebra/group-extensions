@@ -103,6 +103,8 @@
     S.entries.push(entry);
     S.catalog.set(entry.key,entry);
   }
+  // The original collection predates this family in the expanded catalog.
+  S.catalog.get('Heis3').family='Heisenberg groups';
   S.entries.sort((a,b)=>a.size-b.size);
 })(typeof module==='undefined'?Series:require('./series'),
    typeof module==='undefined'?CatalogData:require('./catalog-data'),
