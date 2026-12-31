@@ -456,6 +456,7 @@
   }
   function overviewFigures(){
     const host=$('overview-figures');
+    host.classList.toggle('tall-diagram',M.A.key==='Q64'&&prefs.diagram);
     host.innerHTML='<section class="pane" id="overview-cayley"><div class="pane-head"><h3>Cayley graph</h3>'+diagramTeX('the Cayley graph')+'</div><div class="overview-image"></div></section>'+
       '<section class="pane" id="overview-lattice"><div class="pane-head">'+switcher({'view-lattice':'Lattice','view-diagram':'Diagram'},prefs.diagram?'view-diagram':'view-lattice')+diagramTeX('the subgroup lattice')+'</div><div class="overview-image"></div></section>'+
       '<div class="overview-hint" aria-live="polite"></div>';
@@ -754,11 +755,15 @@
     const adjective=kinds.every(k=>k==='central')?'central ':kinds.every(Boolean)?'abelian ':'';
     const target=M.type(M.G,c.chain.at(-1));
     const title='Building '+m(target)+(steps.length===1?' with '+(adjective==='central '?'a ':'an ')+adjective+'extension':' iteratively with '+adjective+'extensions');
-    panel.innerHTML='<div class="tower-head"><div><h2>'+title+'</h2><p>Follow each quotient up to the next row.'+(prefs.quotients?' Read the diagrams from left to right.':'')+'</p></div>'+
-      '<div class="zoom">'+toggle('quotients',prefs.diagram?'Quotient diagrams':'Quotient lattices',prefs.quotients)+
-      (prefs.quotients?toggle('captions','Captions',prefs.captions)+tool('strip-minus','minus','Shrink quotient diagrams',!S.largeStrip)+tool('strip-plus','plus','Enlarge quotient diagrams',S.largeStrip):'')+'</div></div>'+
-      '<div class="tower-grid"><div class="pane" id="ascending">'+diagramTeX('the ascending sequences')+'<div class="asc-place"></div><div class="reading"></div></div>'+
-      (prefs.quotients?'<div class="pane" id="quotient-lattices">'+diagramTeX('the quotient lattices')+'<div class="strip-scroll"></div></div>':'')+'</div>';
+    const diagrams=prefs.diagram?'Quotient diagrams':'Quotient lattices';
+    panel.innerHTML='<div class="tower-grid"><div class="pane" id="ascending">'+
+      '<div class="tower-head"><div><h2>'+title+'</h2><p>Follow each quotient up to the next row.</p></div>'+
+      '<div class="zoom">'+toggle('quotients',diagrams,prefs.quotients)+diagramTeX('the ascending sequences')+'</div></div>'+
+      '<div class="asc-place"></div><div class="reading"></div></div>'+
+      (prefs.quotients?'<div class="pane" id="quotient-lattices"><div class="tower-head"><p>Read the diagrams from left to right.</p>'+
+      '<div class="zoom">'+toggle('captions','Captions',prefs.captions)+tool('strip-minus','minus','Shrink quotient diagrams',!S.largeStrip)+
+      tool('strip-plus','plus','Enlarge quotient diagrams',S.largeStrip)+diagramTeX('the quotient lattices')+'</div></div>'+
+      '<div class="strip-scroll"></div></div>':'')+'</div>';
     const rows=Draw.rows(M,c.chain,true,c.symbols);
     const origin=M.type(M.G,c.chain[0]);
     rows.forEach((row,i)=>{
@@ -876,6 +881,7 @@
     const position=[M.A.key,S.kind,anchor.id,S.zoom,prefs.graph,prefs.seq,prefs.diagram,S.layout].join('/');
     const panel=c.map||prefs.seq;
     stage.className=(panel?'with-side ':'')+(prefs.graph?'with-graph':'');
+    stage.classList.toggle('tall-diagram',M.A.key==='Q64'&&prefs.diagram);
     const moveLabel={composition:'Simple descent',chief:c.ascending?'Chief ascent':'Chief descent',abelian:'Abelian descent',central:c.ascending?'Central ascent':'Central descent'}[c.t];
     $('paper').className='paper moves-'+c.t+(c.t==='central'&&!c.ascending?' descending':'');
     stage.innerHTML='<div class="pane" id="lattice"><div class="pane-head">'+switcher({'view-lattice':'Lattice','view-diagram':'Diagram'},prefs.diagram?'view-diagram':'view-lattice')+btn('types','<span>Show </span>'+(prefs.types?'generators':'types'),'text-button')+'<div class="zoom">'+tool('minus','minus','Zoom out',S.zoom===1)+tool('plus','plus','Zoom in',S.zoom>=12)+diagramTeX('the subgroup lattice')+'</div></div>'+
@@ -899,6 +905,15 @@
     }
     lat.dataset.position=position;
     lat.append(svg);
+    if(c.t==='ladders'&&S.zoom===1){
+      // Fit the arrow loops as well as the nodes, with a small clear margin.
+      const b=svg.getBBox(),pad=Math.min(b.width,b.height)*.045;
+      if(pad>0){
+        const width=b.width+2*pad,height=b.height+2*pad;
+        svg.setAttribute('viewBox',[b.x-pad,b.y-pad,width,height].join(' '));
+        lat.style.setProperty('--fit-height',100*height/width+'cqw');
+      }
+    }
     if(c.map)$('sequences').innerHTML=c.t==='compare'?comparePanel():ladderPanel();
     else if(panel)sequencePanel(c);
     if(prefs.graph)graphPanel(c.focus);

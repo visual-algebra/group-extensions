@@ -3142,8 +3142,8 @@ function groupGeometry(A,polar){
     }
     if(diagram&&['Q16','Q32','Q64'].includes(key)&&groups===A.subgroups){
       // Reuse the side of each conjugacy class, not the spread of its members.
-      const ys=levels.map(i=>98+125*i);
-      for(const id in xs)xs[id]=600+320*Math.sign(xs[id]-width/2);
+      const ys=levels.map(i=>98+(key==='Q64'?165:125)*i);
+      for(const id in xs)xs[id]=600+(key==='Q64'?285:320)*Math.sign(xs[id]-width/2);
       return {xs,width:1200,margin:150,ys,height:ys.at(-1)+54};
     }
     return {xs,width,margin,compact,hexagon,roomyScales,inversionTower,ys:levels.map(i=>top+i*stepY),height};

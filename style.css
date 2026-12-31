@@ -439,7 +439,7 @@ body.expanded{overflow:hidden}
 /* The same series, read through kernels and then through quotients. */
 .sequence.terminal{pointer-events:none}
 #tower{border-top:1px solid var(--line);padding-bottom:6px}
-.tower-head{display:flex;align-items:center;justify-content:space-between;gap:6px 18px;flex-wrap:wrap;padding:15px 20px}
+.tower-head{display:flex;align-items:center;justify-content:space-between;gap:6px 18px;flex-wrap:wrap;padding:4px 0 10px}
 .tower-head h2{font:22px/1.3 var(--serif);letter-spacing:-.35px}
 .tower-head p{font-size:14px;line-height:1.55;color:var(--soft)}
 .tower-grid{display:grid;grid-template-columns:minmax(0,1fr)}
@@ -463,7 +463,7 @@ body.expanded{overflow:hidden}
 .strip .cover.muted{stroke:#e2e7e7}
 @media(max-width:760px){
  .tower-grid{grid-template-columns:minmax(0,1fr)}
- .tower-head{padding:13px}
+ .tower-head{padding:2px 0 8px}
 }
 .sub-options,.step-links{display:flex;align-items:center;flex-wrap:wrap;gap:5px 14px}
 .sub-options .toggle,#sequences>.toggle{font-size:13px;padding:5px 2px}
@@ -696,3 +696,9 @@ body.expanded{overflow:hidden}
 #lattice [data-quotient=undefined]{--q-fill:white;--q-edge:#89969d;--q-text:#34424c}
 #lattice [data-quotient]:is(:hover,:focus-visible) :is(.outline,.sub-dot){fill:var(--q-fill);stroke:var(--q-edge)}
 #lattice [data-quotient]:is(:hover,:focus-visible) text{fill:var(--q-text)}
+
+.tower-head .view-tikz{margin-left:9px}
+#stage.tall-diagram{--height:clamp(365px,57vh,655px)}
+#overview-figures.tall-diagram .overview-image{height:clamp(315px,43vh,500px)}
+.moves-ladders #lattice{container-type:inline-size}
+.moves-ladders #lat-place{max-height:var(--fit-height,none)}
