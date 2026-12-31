@@ -7403,9 +7403,9 @@ function viewTikZ(svg,name){
     }
     // Align the three paths with the orders in the actual lattice.
     const {upper,lower,derived}=model.chains,n=lower.length-1;
-    const z=323,l=385,g=489;
+    const z=308,l=370,g=503;
     const caption=(x,y,word,c)=>'<text class="ladder-caption" x="'+x+'" y="'+y+'" fill="'+c+'" text-anchor="middle">max’l central<tspan x="'+x+'" dy="1.2em">'+word+'</tspan></text>';
-    let art=caption(z-48,level(model.G)+35,'ascents',blue)+caption(l+54,level(model.G)+49,'descents',red);
+    let art=caption(z-48,level(model.G)+35,'ascents',blue)+caption(l+44,level(model.G)+49,'descents',red);
     for(let i=1;i<n;i++)art+=line(z+13,level(upper[n-i]),l-13,level(lower[i]));
     for(const [list,x,c,ref] of [[upper,z,blue,i=>'Z_'+i],[lower,l,red,i=>'L_'+i],[derived,g,ink.derived,i=>'G'+'′'.repeat(i)]]){
       list.forEach((H,i)=>{
@@ -7532,7 +7532,7 @@ function viewTikZ(svg,name){
       compare:['S4','Q16','A4','SL23','S5']
     };
     const prompts={
-      composition:['Find two different first steps.','Why are there only two steps?','Compare two composition series.','Descend through the quaternion group.','Why is there only one step?','Split the Klein four-group.'],
+      composition:['Find two different first steps.','The composition factor '+m('A_5')+' is nonabelian.','Compare two composition series.','Descend through the quaternion group.','Why is there only one step?','Split the Klein four-group.'],
       chiefUp:['Start with the center of order two.','Why must you skip order two?','Find a nonsimple chief factor.','Try different first steps.','Compare with a composition series.','Find the unique minimal normal subgroup.'],
       abelian:['Take three derived steps.','Build through the tetrahedral group.','Extend the cyclic group of order three.','Find the commutator subgroup.','Find the shortest abelian series.','Identify the first abelian quotient.'],
       up:['Climb through successive centers.','Compare the two central constructions.','Find the center of the square group.','Compare with the square group.','Find a central kernel of order three.','Count the maximal ascents.'],
