@@ -345,7 +345,7 @@
     document.title='Group extensions & series · Visual Algebra';
     const more={
       composition:['S5','S4','SL23','A5','A4'],
-      chiefUp:['S4','A4','D6','Q16','S5'],
+      chiefUp:['AGL18','A4','D6','Q16','S5'],
       abelian:['SL23','A4','D6','Q16','C8dotC4'],
       up:['C8dotC4','D4','Q8','Heis3','Q32'],
       ladders:['Q16','C8dotC4','D4','SA8','SL23'],
@@ -353,7 +353,7 @@
     };
     const prompts={
       composition:['Find two different first steps.','The composition factor '+m('A_5')+' is nonabelian.','Compare two composition series.','Descend through the quaternion group.','Why is there only one step?','Split the Klein four-group.'],
-      chiefUp:['Start with the center of order two.','Four composition factors, but only three chief factors.','Why must you skip order two?','Try different first steps.','Compare with a composition series.','Find the unique minimal normal subgroup.'],
+      chiefUp:['Start with the center of order two.','Four composition factors, but only two chief factors.','Why must you skip order two?','Try different first steps.','Compare with a composition series.','Find the unique minimal normal subgroup.'],
       abelian:['Take three derived steps.','Build through the tetrahedral group.','Extend the cyclic group of order three.','Find the commutator subgroup.','Find the shortest abelian series.','Identify the first abelian quotient.'],
       up:['Climb through successive centers.','Compare the two central constructions.','Find the center of the square group.','Compare with the square group.','Find a central kernel of order three.','Count the maximal ascents.'],
       ladders:['Follow the arrows from the center.','Trace a ladder from the bottom.','Find a chute that skips a level.','Start at a subgroup of order four.','Compare the two central series.','Try an ascent from the center.'],
