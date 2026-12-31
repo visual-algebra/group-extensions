@@ -12,7 +12,8 @@ ${sources.join('\n;\n')
   // Chapter 3, Figure 3.61. Align conjugate families across ranks.
   .replace(/      S4:\[\[0\],\[-?[^\n]*\n        \[[^\n]*\n        \[[^\n]*\n/, "      S4:[[0],[0],[-6,-5,-4],[4.5,5.5,6.5,7.5],\n        [-8.5,-7.5,-6.5,-5,-3.5,-2.5,-1.5],[4.5,5.5,6.5,7.5],\n        [-6,-5,-4,-2.5,-1.5,-.5,.5,1.5,2.5],[0]],\n")
   .replace('[0,1.25,2,2.36,3.5,4.45,4.95,6.6]','[0,1.25,2,2.75,3.5,4.5,5,6.5]').replace('S4:212','S4:192')
-  .replace('rot:5,h100:-2,h85:0,h103:2,','rot:7,h100:-2,h85:0,h103:3.5,')}
+  .replace('h13:-6,h20:0,h28:5,h34:0,h59:-8,h49:-6,h62:-4,','h13:-5.5,h20:0,h28:5,h34:0,h59:-8,h49:-6,h62:-4.2,')
+  .replace('rot:5,h100:-2,h85:0,h103:2,h120:-6,h130:-2,','rot:7,h100:-1.1,h85:.6,h103:3.5,h120:-6,h130:-1.7,')}
 return {Algebra,Catalogue,Diagrams,groupGeometry,smallType};
 })();
 if(typeof module!=='undefined')module.exports=SmallGroups;

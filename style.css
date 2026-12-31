@@ -585,7 +585,7 @@ body.expanded{overflow:hidden}
 .concept-head .thumb{width:30%;height:86px;flex:none;pointer-events:none}
 .concept-head h3{font-size:21px}
 .concept-head h3:before{display:none}
-.thumb .cover:not(.traversed){stroke:#bdcbd1;stroke-width:calc(.55 * var(--heavy))!important}
+.thumb .cover:not(.traversed){stroke:#d5dfe3;stroke-width:calc(.55 * var(--heavy))!important}
 .thumb .cover.traversed{stroke:var(--move-edge)!important;stroke-width:var(--heavy)!important}
 .thumb .steps g{stroke-width:calc(.78 * var(--heavy))!important}
 #landing .route-card{color:var(--ink);transition:border-color .15s}

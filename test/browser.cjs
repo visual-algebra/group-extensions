@@ -59,6 +59,22 @@ fs.mkdirSync(out,{recursive:true});
         return labels[0].textContent.startsWith('Z')&&labels.every(t=>Math.abs(font(t)-font(root.querySelector('.subnode text')))<.1);
       }));
       assert.ok(await count(cardSelector('abelian')+' .equations tspan[dy="-.55em"]'));
+      const s5=cardSelector('composition')+' .starter-pair a[href*="S5/composition"] .thumb ';
+      assert.equal(await count(s5+'.series-term circle'),3);
+      assert.equal(await count(s5+'.intermediate circle[fill=white]'),7);
+      assert.equal(await count(s5+'.outside circle[fill=white]'),9);
+      assert.equal(await count('#tools .back-home svg'),1);
+      assert.equal(await count('#tools .outline[data-do=groups]'),1);
+      assert.ok(await loc(s5+'svg').evaluate(svg=>[...svg.querySelectorAll('.cover')].every(edge=>{
+        const x=edge.x1.baseVal.value,y=edge.y1.baseVal.value;
+        const u=edge.x2.baseVal.value-x,v=edge.y2.baseVal.value-y;
+        return [...svg.querySelectorAll('.subnode')].every(node=>{
+          if([edge.dataset.top,edge.dataset.bottom].includes(node.dataset.groupId))return true;
+          const {e,f}=node.transform.baseVal.getItem(0).matrix;
+          const t=Math.max(0,Math.min(1,((e-x)*u+(f-y)*v)/(u*u+v*v)));
+          return Math.hypot(e-x-t*u,f-y-t*v)>node.querySelector('circle').r.baseVal.value*1.2;
+        });
+      })));
       assert.equal(await count('#landing .starter-pair svg.lattice'),12);
       assert.equal(await count('#landing .extra-groups svg.lattice'),24);
       for(const [property,total] of Object.entries({solvable:133,nilpotent:87,nonnilpotent:50,nonsolvable:4})){

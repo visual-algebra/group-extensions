@@ -2961,8 +2961,8 @@ function groupGeometry(A,polar){
       // Chapter 6 branches. Separate classes of isomorphic subgroups
       // according to their intersection with the alternating group.
       const sites=key==='S5'?
-        {G:0,h1:0,h2:-2,h7:5,h13:-6,h20:0,h28:5,h34:0,h59:-8,h49:-6,h62:-4,
-          rot:7,h100:-2,h85:0,h103:3.5,h120:-6,h130:-2,h131:0,e:0}:
+        {G:0,h1:0,h2:-2,h7:5,h13:-5.5,h20:0,h28:5,h34:0,h59:-8,h49:-6,h62:-4.2,
+          rot:7,h100:-1.1,h85:.6,h103:3.5,h120:-6,h130:-1.7,h131:0,e:0}:
         {G:0,h1:0,h2:0,h7:6,h14:-6,h13:0,h28:6,h34:4,h35:8,h46:0,h51:-6,
           h61:-4,h64:-8,rot:6,h87:0,h88:-3,h89:3,h122:-6,h132:-3,center:0,h148:3,e:0};
       columns[key]=[...rows.values()].map(row=>{

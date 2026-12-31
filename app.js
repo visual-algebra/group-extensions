@@ -135,8 +135,8 @@
   }
   function header(){
     $('topics').innerHTML=Object.entries(topics).filter(([k])=>S||k!=='build').map(([k,text])=>btn('tab-'+k,text,'','aria-pressed="'+(S?.topic===k)+'"')).join('');
-    $('tools').innerHTML=(S?'<a class="back-home" href="#home">'+icon('home')+'Home</a>':'')+
-      btn('groups',icon('groups')+'Groups','quiet')+
+    $('tools').innerHTML='<a class="back-home" href="#home">'+icon('home')+'Home</a>'+
+      btn('groups',icon('groups')+'Groups','outline')+
       btn('side',(side==='right'?'Left to right':'Right to left')+icon('down',15),'outline','title="Multiplication convention"')+
       btn('help',icon('help')+'How to use','quiet');
   }
@@ -180,11 +180,25 @@
     svg.setAttribute('aria-hidden','true');
     svg.querySelectorAll('text,title,rect,.class-ring').forEach(g=>g.remove());
     const box=svg.viewBox.baseVal,r=Math.min(box.width,box.height)/31;
+    const terms=new Set(arrows.flatMap(a=>[a.from.id,a.to.id]));
+    const intermediate=new Set();
+    if(!chain){
+      // Count a class if any of its members is inside a displayed step.
+      const collapsed=defaultDiagram(model);
+      for(const {from,to} of arrows){
+        const [lo,hi]=model.le(from,to)?[from,to]:[to,from];
+        for(const H of model.subs)if(H!==lo&&H!==hi&&model.le(lo,H)&&model.le(H,hi))
+          intermediate.add(collapsed?H.rep:H.id);
+      }
+    }
     for(const node of svg.querySelectorAll('.subnode')){
-      const active=chain&&node.classList.contains('on-chain');
+      const active=chain?node.classList.contains('on-chain'):terms.has(node.dataset.sub);
+      const inside=chain?node.classList.contains('interval-node'):intermediate.has(node.dataset.sub);
+      node.classList.add(active?'series-term':inside?'intermediate':'outside');
       node.removeAttribute('tabindex');
       node.removeAttribute('data-sub');
-      node.innerHTML='<circle r="'+r*(active?1.26:1)+'" fill="'+(active?'var(--move-edge)':'#385367')+'" stroke="white" stroke-width="'+r*.27+'"/>';
+      const fill=chain||kind==='abelian'?'var(--move-edge)':'#385367';
+      node.innerHTML='<circle r="'+r*(active?1.26:1)+'" fill="'+(active?fill:'white')+'" stroke="'+(active?'white':inside?'#455e70':'#c2cdd3')+'" stroke-width="'+r*(active?.27:inside?.46:.34)+'"/>';
     }
     if(kind==='abelian')for(const arrow of svg.querySelectorAll('.steps g'))arrow.setAttribute('stroke',ink.lower);
     svg.style.setProperty('--heavy',r*.49);
@@ -331,7 +345,7 @@
     document.title='Group extensions & series · Visual Algebra';
     const more={
       composition:['S5','S4','SL23','A5','A4'],
-      chiefUp:['A4','S4','D6','Q16','S5'],
+      chiefUp:['S4','A4','D6','Q16','S5'],
       abelian:['SL23','A4','D6','Q16','C8dotC4'],
       up:['C8dotC4','D4','Q8','Heis3','Q32'],
       ladders:['Q16','C8dotC4','D4','SA8','SL23'],
@@ -339,7 +353,7 @@
     };
     const prompts={
       composition:['Find two different first steps.','The composition factor '+m('A_5')+' is nonabelian.','Compare two composition series.','Descend through the quaternion group.','Why is there only one step?','Split the Klein four-group.'],
-      chiefUp:['Start with the center of order two.','Why must you skip order two?','Find a nonsimple chief factor.','Try different first steps.','Compare with a composition series.','Find the unique minimal normal subgroup.'],
+      chiefUp:['Start with the center of order two.','Four composition factors, but only three chief factors.','Why must you skip order two?','Try different first steps.','Compare with a composition series.','Find the unique minimal normal subgroup.'],
       abelian:['Take three derived steps.','Build through the tetrahedral group.','Extend the cyclic group of order three.','Find the commutator subgroup.','Find the shortest abelian series.','Identify the first abelian quotient.'],
       up:['Climb through successive centers.','Compare the two central constructions.','Find the center of the square group.','Compare with the square group.','Find a central kernel of order three.','Count the maximal ascents.'],
       ladders:['Follow the arrows from the center.','Trace a ladder from the bottom.','Find a chute that skips a level.','Start at a subgroup of order four.','Compare the two central series.','Try an ascent from the center.'],
