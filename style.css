@@ -93,7 +93,7 @@ dialog h3:first-child{margin-top:0}
 .starter{border-top:1px solid var(--line);padding:9px 3px}
 .starter small{display:block;font-size:13px}
 .starter>small{margin-left:auto;font-size:12px;white-space:nowrap}
-.starter:hover,.group-list a:hover,.back-home:hover,.compare-home:hover{background:var(--mint)}
+.starter:hover,.back-home:hover,.compare-home:hover{background:var(--mint)}
 .group-list{border-top:1px solid var(--line);padding:14px 0 10px}
 .group-list>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:9px 0 9px 97px}
 .group-list>div+div{border-top:1px solid var(--line)}
@@ -103,7 +103,8 @@ dialog h3:first-child{margin-top:0}
 .additional-key{display:inline-flex;align-items:center;gap:6px}
 .additional-key::before{content:"";width:19px;height:14px;border:1px solid #c5cce8;border-radius:4px}
 .collection-description{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.group-list a:is(:hover,:focus-visible,[aria-current]){background:var(--mint);border-color:var(--teal);color:var(--deep)}
+.group-list a:is(:hover,:focus-visible,[aria-current]){border-color:var(--teal);color:var(--deep)}
+.group-list a[aria-current]{box-shadow:inset 0 0 0 2px var(--teal)}
 .group-list small{padding-left:8px;font-size:12px}
 .group-list a small{padding:0}
 @media(max-width:1100px){.theorem-link,.directory-head{flex-wrap:wrap}.theorem-link{gap:4px}#landing h2{font-size:21px}}
