@@ -594,6 +594,7 @@ body.expanded{overflow:hidden}
 .concept-head h3{font-size:21px}
 .concept-head h3:before{display:none}
 .thumb .cover:not(.traversed):not(.factor-cover){stroke:#d5dfe3;stroke-width:calc(.55 * var(--heavy))!important}
+.thumb .cover.factor-cover{stroke:color-mix(in srgb,var(--move-edge) 60%,white)!important}
 .thumb .cover.traversed{stroke:var(--move-edge)!important;stroke-width:var(--heavy)!important}
 .thumb .steps g{stroke-width:calc(.78 * var(--heavy))!important}
 #landing .route-card{color:var(--ink);transition:border-color .15s}
@@ -674,3 +675,11 @@ body.expanded{overflow:hidden}
 .route-grid:has(.series-summary details[open]) .route-card:nth-child(-n+3){align-self:start}
 .route-title{font:inherit;letter-spacing:inherit;color:inherit;text-align:left;white-space:normal;padding:0}
 .route-title:hover,.route-title:focus-visible{color:var(--deep);text-decoration:underline;text-underline-offset:4px;background:transparent}
+
+.product-order{display:grid;width:100%;grid-template-columns:1fr 1fr;text-align:left;white-space:normal;gap:5px 12px;padding:15px 18px;font-weight:400;line-height:1.45}
+.product-order+.product-order{margin-top:12px}
+.product-order strong,.product-order span:nth-child(-n+3){grid-column:1/-1}
+.product-order strong{font-size:16px}
+.product-order[aria-pressed=true]{color:var(--deep);border-color:var(--teal);background:var(--mint)}
+.product-order[aria-pressed=true] strong:after{content:'✓';float:right}
+@media(max-width:520px){.product-order{grid-template-columns:1fr;padding:12px}}

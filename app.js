@@ -135,10 +135,11 @@
     if(location.hash===url)route();else location.hash=url;
   }
   function header(){
-    $('topics').innerHTML=Object.entries(topics).filter(([k])=>S||k!=='build').map(([k,text])=>btn('tab-'+k,text,'','aria-pressed="'+(S?.topic===k)+'"')).join('');
+    $('topics').hidden=!S;
+    $('topics').innerHTML=S?Object.entries(topics).map(([k,text])=>btn('tab-'+k,text,'','aria-pressed="'+(S.topic===k)+'"')).join(''):'';
     $('tools').innerHTML='<a class="back-home" href="#home">'+icon('home')+'Home</a>'+
       btn('groups',icon('groups')+'Groups','outline')+
-      btn('side',(side==='right'?'Left to right':'Right to left')+icon('down',15),'outline','title="Multiplication convention"')+
+      btn('side',(side==='right'?'Left-to-right':'Right-to-left')+icon('down',15),'outline','aria-haspopup="dialog" title="How to read products"')+
       btn('help',icon('help')+'How to use','quiet');
   }
   const groupFilters={
@@ -181,13 +182,13 @@
     const intervals=kind==='abelian'||kind==='central';
     const steps=chain?Draw.rows(model,path,false):intervals?arrows.map(({from,to,kind},i)=>({
       i,lo:kind==='upper'?from:to,hi:kind==='upper'?to:from,
-      color:kind==='upper'?'#a7bff0':'#8ecc9d'
+      color:'var(--move-edge)'
     })):[];
     const svg=Draw.lattice(model,{path,arrows:intervals?[]:arrows,steps,settings:{index:false,order:false,diagram:defaultDiagram(model),subClasses:false}});
     svg.setAttribute('aria-hidden','true');
     svg.querySelectorAll('text,title,rect,.class-ring').forEach(g=>g.remove());
     const box=svg.viewBox.baseVal,r=Math.min(box.width,box.height)/31;
-    const nodeRadius=r*.7;
+    const nodeRadius=r*.7,termRadius=nodeRadius*(chain||intervals?1.48:1.26);
     const fill=kind==='ladders'?'#858d96':'var(--move-edge)';
     const terms=new Set(arrows.flatMap(a=>[a.from.id,a.to.id]));
     for(const node of svg.querySelectorAll('.subnode')){
@@ -196,12 +197,12 @@
       node.classList.add(active?'series-term':inside?'intermediate':'outside');
       node.removeAttribute('tabindex');
       node.removeAttribute('data-sub');
-      node.innerHTML='<circle r="'+nodeRadius*(active?1.26:1)+'" fill="'+(active?fill:'white')+'" stroke="'+(active?'white':inside?(chain?'#455e70':'#909fa9'):'#c2cdd3')+'" stroke-width="'+nodeRadius*(active?.27:inside?.46:.34)+'"/>';
+      node.innerHTML='<circle r="'+(active?termRadius:nodeRadius)+'" fill="'+(active?fill:'white')+'" stroke="'+(active?'white':inside?(chain?'#455e70':'#909fa9'):'#c2cdd3')+'" stroke-width="'+nodeRadius*(active?.27:inside?.46:.34)+'"/>';
     }
-    if(intervals)for(const edge of svg.querySelectorAll('.cover.traversed')){
-      // Keep the full series color when a step is itself a cover.
-      if(!terms.has(edge.dataset.bottom)||!terms.has(edge.dataset.top))
-        edge.classList.replace('traversed','factor-cover');
+    // Test the actual subgroups, even when the diagram collapses conjugacy classes.
+    for(const edge of svg.querySelectorAll('.cover.traversed')){
+      const {lo,hi}=steps[edge.dataset.interval];
+      if(!lo.over.includes(hi.id))edge.classList.replace('traversed','factor-cover');
     }
     svg.style.setProperty('--heavy',r*(kind==='ladders'?.68:.49));
     return '<span class="thumb">'+svg.outerHTML+'</span>';
@@ -1081,7 +1082,17 @@
       sort=act;fillList($('dialog').open?$('dialog'):$('directory'));return;
     }
     if(act==='side'){
-      dialog('Multiplication convention','<p>Choose how to read paths on Cayley graphs.</p>'+switcher({'side-right':'Left to right','side-left':'Right to left'},'side-'+side));return
+      const option=(hand,title,note,first,result,step,coset)=>btn('side-'+hand,
+        '<strong>'+title+'</strong><span>'+note+'</span>'+
+        '<span>Apply '+m(first)+' first, so '+m('(123)(23) = '+result)+'.</span>'+
+        '<span>Cayley graph '+m(step)+'</span><span>Cosets '+m(coset)+'</span>',
+        'outline product-order','aria-pressed="'+(side===hand)+'"');
+      dialog('How to read products',
+        option('right','Left-to-right','The <em>Visual Algebra</em> default. Apply the leftmost factor first.',
+          '(123)','(13)','x ↦ xg','Hx ↦ Hxg')+
+        option('left','Right-to-left','The usual convention for function composition. Apply the rightmost factor first.',
+          '(23)','(12)','x ↦ gx','xH ↦ gxH'));
+      return;
     }
     const [key,arg]=act.split('-');
     if(key==='side'){

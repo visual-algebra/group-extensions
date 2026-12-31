@@ -39,6 +39,7 @@ fs.mkdirSync(out,{recursive:true});
       assert.equal(offsets.length,7);
       assert.ok(offsets.every(d=>Math.abs(d)<1),offsets.join(', '));
       await goto('');
+      assert.equal(await count('#topics:visible'),0);
       assert.equal(await count('#landing [data-group]'),137);
       assert.equal(await count('#landing .concept-preview svg.lattice'),6);
       assert.equal(await count('#landing .moves-central .equations'),2);
@@ -61,6 +62,8 @@ fs.mkdirSync(out,{recursive:true});
       assert.ok(await count(cardSelector('abelian')+' .equations tspan[dy="-.55em"]'));
       const s5=cardSelector('composition')+' .starter-pair a[href*="S5/composition"] .thumb ';
       assert.equal(await count(s5+'.series-term circle'),3);
+      assert.equal(await count(s5+'.cover.traversed'),1);
+      assert.ok(await count(s5+'.cover.factor-cover'));
       assert.equal(await count(s5+'.intermediate circle[fill=white]'),7);
       assert.equal(await count(s5+'.outside circle[fill=white]'),9);
       assert.equal(await count('#tools .back-home svg'),1);
@@ -89,6 +92,7 @@ fs.mkdirSync(out,{recursive:true});
       assert.equal(await count('#dialog .group-list>div:has(>small:text-is("Order 24")) a'),15);
       await loc('#dialog [data-group=SL23]').click();
       await loc('#construction-menu .route-grid').waitFor();
+      assert.equal(await count('#topics button:visible'),7);
       assert.equal(await count('#construction-menu .route-card svg.lattice'),6);
       assert.equal(await count('#overview-cayley .vertex.active'),0);
       await loc('#overview-lattice [data-do=inspect-center]').click();
@@ -173,7 +177,12 @@ fs.mkdirSync(out,{recursive:true});
         assert.equal(await count('#graph .vertex'),n);
       }
       await img('build');
-      await click('side');await click('side-left');await click('side');await click('side-right');
+      await click('side');
+      assert.match(await text('#dialog'),/Visual Algebra default/);
+      assert.match(await text('#dialog'),/function composition/);
+      await click('side-left');assert.match(page.url(),/rtl=1/);
+      await click('side');assert.equal(await loc('#dialog [data-do=side-left]').getAttribute('aria-pressed'),'true');
+      await click('side-right');assert.match(page.url(),/rtl=0/);
       await click('graph');await click('settings');await click('symbols');
       for(const k of ['index','order']){
         const control=loc('#dialog [data-do='+k+']');
@@ -304,6 +313,11 @@ fs.mkdirSync(out,{recursive:true});
           [...new Set(nodes.map(n=>n.transform.baseVal.getItem(0).matrix.e))]);
         assert.equal(columns.length,3,group);
       }
+      for(const [kind,direct,intermediate] of [['composition',6,0],['chief',6,0],['abelian',0,10],['central',4,6]]){
+        const thumb='#construction-menu .moves-'+kind+' .thumb ';
+        assert.equal(await count(thumb+'.cover.traversed'),direct);
+        assert.equal(await count(thumb+'.cover.factor-cover'),intermediate);
+      }
       assert.match(await text('#controls'),/Solvable · derived length 2/);
       assert.match(await text('#controls'),/Nilpotent · class 5/);
       for(const [kind,total,counts] of [['composition',31,[1,2,4,24]],['chief',3,[1,2]]]){
@@ -327,7 +341,10 @@ fs.mkdirSync(out,{recursive:true});
       await click('construction');await click('sample-chief');await click('rebuild');await click('finish');
       assert.match(await text('#readout'),/2 chief factors/);
       await page.reload();assert.match(await text('#readout'),/2 chief factors/);
-      await goto('A4/build');await click('try-abelian');await click('finish');await click('rebuild');
+      await goto('A4/build');
+      assert.equal(await count('#construction-menu .moves-chief .cover.traversed'),1);
+      assert.equal(await count('#construction-menu .moves-chief .cover.factor-cover'),6);
+      await click('try-abelian');await click('finish');await click('rebuild');
       assert.match(await text('#instruction'),/abelian extensions/);
       await click('construction');await click('sample-composition');assert.match(await text('#readout'),/Composition factors/);
       await goto('C8dotC4/build');
